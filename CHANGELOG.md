@@ -2,6 +2,12 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.1.1 - 2026-12-14
+
+### Changed
+- `DESIGN.md`: the standard Level range is decided: **−24 to +12 dB, default 0.0 dB**, for every block (was an open
+  decision). Monofy already uses it; Defretter moves to it in 0.8.0. The reasoning is in the guide.
+
 ## 0.1.0 - 2026-12-14
 
 First version, gathered from Defretter 0.7.3 and Monofy 0.1.1.

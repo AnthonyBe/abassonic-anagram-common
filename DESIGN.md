@@ -61,7 +61,13 @@ A block that fits on one page (Monofy) should.
 | Parameter | Range | Default |
 |---|---|---|
 | Mix | 0–100 % | 100 % |
-| Level | **Open**: Defretter uses −12 to +12 dB, Monofy −24 to +12 dB | 0.0 dB |
+| Level | −24 to +12 dB | 0.0 dB |
+
+Why −24 to +12 dB for Level: it is a trim on the block's output, not a gain stage. +12 dB matches the Anagram's
+own Input Gain range, and more boost mostly eats headroom (0 dBFS on the Anagram is 12.1 dBu); cutting is needed
+more often than boosting (taming a resonant setting, matching levels across scenes). For bigger gain changes the
+Anagram has its own Gain block (−40 to +20 dB). If −24 dB turns out to make the knob too coarse on the device,
+the fallback is −18 to +12 dB.
 
 Defaults are the setting that sounds right on a typical bass with no tweaking; "off" positions (Mix 0 %, Depth 0 %)
 are never the default unless the block is a utility whose neutral setting is the point (Monofy: Stereo, unchanged).
@@ -136,7 +142,5 @@ window scaling 75–200 %.
 
 ## Open decisions
 
-- **Level range**: one standard for every block (−12 to +12 dB, or −24 to +12 dB). Changing a range keeps saved
-  values; only settings outside the new range would be clamped.
 - **Custom settings-screen styling** (`dg-custom-styling`): whether to give our blocks a branded settings background
   and controls, or keep the Anagram's standard look.
