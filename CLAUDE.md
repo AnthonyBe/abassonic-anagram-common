@@ -9,6 +9,8 @@
 - **Every change goes through a pull request.** Work on a `release/vX.Y.Z` branch, push it, open a PR into `main`,
   and address CodeRabbit's review there (fix on the branch, or reply why not). Never push to `main`. Anthony merges
   with "Create a merge commit" (never squash or rebase) and then tags the PR's last commit.
+- CodeRabbit doesn't review this repo by itself (fewer than 10 stars): after opening a PR, and after pushing fixes,
+  comment `@coderabbitai review` on it (Anthony has agreed to this).
 - Before releasing, check every block still builds the same: the TTL patches give the same TTL, and
   `make_block_images.py` gives pixel-identical images, unless the change is meant to alter them.
 - `DESIGN.md` is the brand guide. Changing a rule there is a decision for Anthony, not a tidy-up.

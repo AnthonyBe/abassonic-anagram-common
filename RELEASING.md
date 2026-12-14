@@ -23,8 +23,10 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
 5. Commit on a branch named `release/vX.Y.Z`, with the version first in the commit message (e.g.
    `v0.2.0: <summary>`). **Never push to `main` directly**: push the branch and open a pull request into `main`,
    titled like the commit and describing what changed and how the blocks were checked.
-6. Wait for CodeRabbit's review (this repo is public, so it reviews line by line). Answer every comment: fix it with
-   more commits on the same branch, or reply on the PR why not.
+6. Start CodeRabbit's review by commenting `@coderabbitai review` on the PR: this repo is public, so CodeRabbit
+   reviews it line by line, but it doesn't start by itself on a repo with fewer than 10 stars. Comment again after
+   pushing fixes for a fresh review. Answer every comment: fix it with more commits on the same branch, or reply
+   on the PR why not.
 7. Anthony merges the PR with **Create a merge commit**. Not squash or rebase: both rewrite the commits, which
    breaks the tag and the blocks' `common/` pins that point at them.
 8. Tag the PR's last commit `vX.Y.Z` (annotated) and push the tag:

@@ -12,6 +12,8 @@ Process only: every change to ABassonic's repos now goes through a pull request.
   commits, which would break tags and the blocks' `common/` pins), then tag the PR's last commit. A common-repo PR
   is merged before the block PRs that move their pin to it.
 - `DESIGN.md`: the engineering conventions include the PR rule.
+- `RELEASING.md`, `CLAUDE.md`: CodeRabbit's review of this repo is started with an `@coderabbitai review` comment
+  on the PR (it doesn't start by itself on a repo with fewer than 10 stars).
 
 ## 0.1.1 - 2026-12-14
 
