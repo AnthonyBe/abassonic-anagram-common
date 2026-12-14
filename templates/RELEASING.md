@@ -40,9 +40,11 @@ It flows into the plugin (DAWs and the Anagram report it) and the release file n
 5. Commit on a branch named `release/vX.Y.Z`, with the version first in the commit message (e.g.
    `v0.5.0: <summary>`). **Never push to `main` directly**: push the branch and open a pull request into `main`,
    titled like the commit and describing what changed and how it was tested.
-6. Wait for CodeRabbit's review. Answer every comment: fix it with more commits on the same branch, or reply on the
-   PR why not. (CodeRabbit's free plan gives line-by-line reviews on public repos only; on private repos it writes a
-   summary. Review those PRs as carefully yourself.)
+6. Wait for CodeRabbit's review. On a public repo with fewer than 10 stars it doesn't start by itself: comment
+   `@coderabbitai review` on the PR after opening it and after pushing fixes. Answer every comment: fix it with more
+   commits on the same branch, or reply on the PR why not. (CodeRabbit's free plan gives line-by-line reviews on
+   public repos only; on private repos it writes a summary. Review those PRs as carefully yourself.) After the last
+   fix, repeat the checks from step 1 that the fixes could affect, on the PR's final commit, before it is merged.
 7. Anthony merges the PR with **Create a merge commit**. Not squash or rebase: both rewrite the commits, which breaks
    the tag below and any `common/` submodule pin that points at them.
 8. Tag the PR's last commit `vX.Y.Z` (annotated) and push the tag:
@@ -54,6 +56,7 @@ It flows into the plugin (DAWs and the Anagram report it) and the release file n
    git push origin --tags
    ```
 
-   Claude's sessions can push branches and open PRs, but not tags, so Claude hands Anthony this exact command
-   (with the real version and commit hash) with every PR.
+   Claude's sessions can push branches and open PRs, but not tags, so Claude hands Anthony this exact command,
+   with the real version and the hash of the PR's final commit, once the review is finished. If more fixes are
+   pushed after that, Claude gives the command again with the new hash.
 9. Name every download with the version: `<Block>-vX.Y.Z-VST3-windows-x64.zip`, and so on.

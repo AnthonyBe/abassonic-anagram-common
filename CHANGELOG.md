@@ -14,6 +14,9 @@ Process only: every change to ABassonic's repos now goes through a pull request.
 - `DESIGN.md`: the engineering conventions include the PR rule.
 - `RELEASING.md`, `CLAUDE.md`: CodeRabbit's review of this repo is started with an `@coderabbitai review` comment
   on the PR (it doesn't start by itself on a repo with fewer than 10 stars).
+- `RELEASING.md`, `templates/RELEASING.md` (from CodeRabbit's review): the checks are repeated on the PR's final
+  commit after review fixes; the template mentions the `@coderabbitai review` trigger; the tag command is given with
+  the final commit's hash once the review is finished, and again if more fixes follow.
 
 ## 0.1.1 - 2026-12-14
 
