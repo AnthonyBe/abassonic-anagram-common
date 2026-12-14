@@ -6,6 +6,9 @@
   `CMakeLists.txt`, add a `CHANGELOG.md` entry, put the version first in the commit message, version the
   download file names, and give Anthony the exact `git tag` / `git push origin --tags` command
   (sessions here cannot push tags).
+- **Every change goes through a pull request.** Work on a `release/vX.Y.Z` branch, push it, open a PR into `main`,
+  and address CodeRabbit's review there (fix on the branch, or reply why not). Never push to `main`. Anthony merges
+  with "Create a merge commit" (never squash or rebase) and then tags the PR's last commit.
 - Parameter order, LV2 symbols and the order of list items are part of saved presets, scenes and DAW projects.
   Changing them is a breaking change (see `RELEASING.md`). New list items go at the end.
 - Shared build scripts, tools, fonts and the design rules live in the `common/` submodule

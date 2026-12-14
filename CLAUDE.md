@@ -6,6 +6,9 @@
 - Every delivered change is a versioned release: bump `VERSION`, add a `CHANGELOG.md` entry, put the version first in
   the commit message, and give Anthony the exact `git tag` / `git push origin --tags` command (sessions here cannot
   push tags). See `RELEASING.md`.
+- **Every change goes through a pull request.** Work on a `release/vX.Y.Z` branch, push it, open a PR into `main`,
+  and address CodeRabbit's review there (fix on the branch, or reply why not). Never push to `main`. Anthony merges
+  with "Create a merge commit" (never squash or rebase) and then tags the PR's last commit.
 - Before releasing, check every block still builds the same: the TTL patches give the same TTL, and
   `make_block_images.py` gives pixel-identical images, unless the change is meant to alter them.
 - `DESIGN.md` is the brand guide. Changing a rule there is a decision for Anthony, not a tidy-up.

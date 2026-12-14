@@ -31,13 +31,21 @@ It flows into the plugin (DAWs and the Anagram report it) and the release file n
    runs the validator.
    Do one clean build from `git ls-files` plus the `common/` submodule (no local DPF) to catch files that were never added to git.
    DPF is pinned in the common repo (`cmake/ABassonic.cmake`). Moving the `common/` submodule to a newer common
-   version is its own change, tested like any other.
+   version is its own change, tested like any other. The pin must point at a commit on the common repo's `main`:
+   the common PR is merged (with a merge commit) before the block's PR.
 2. Bump `VERSION` in `CMakeLists.txt`.
 3. Add an entry at the top of `CHANGELOG.md`: version, date, and what changed. Mark anything that breaks
    saved settings as **Breaking** and say what the user has to do.
 4. Update `README.md` if behaviour, parameters or build steps changed (including the "Current version" line).
-5. Commit with the version first in the message, e.g. `v0.5.0: <summary>`, and push to `main`.
-6. Tag the commit `vX.Y.Z` (annotated) and push the tag:
+5. Commit on a branch named `release/vX.Y.Z`, with the version first in the commit message (e.g.
+   `v0.5.0: <summary>`). **Never push to `main` directly**: push the branch and open a pull request into `main`,
+   titled like the commit and describing what changed and how it was tested.
+6. Wait for CodeRabbit's review. Answer every comment: fix it with more commits on the same branch, or reply on the
+   PR why not. (CodeRabbit's free plan gives line-by-line reviews on public repos only; on private repos it writes a
+   summary. Review those PRs as carefully yourself.)
+7. Anthony merges the PR with **Create a merge commit**. Not squash or rebase: both rewrite the commits, which breaks
+   the tag below and any `common/` submodule pin that points at them.
+8. Tag the PR's last commit `vX.Y.Z` (annotated) and push the tag:
 
    ```powershell
    cd E:\dev\anagram-<block>
@@ -46,6 +54,6 @@ It flows into the plugin (DAWs and the Anagram report it) and the release file n
    git push origin --tags
    ```
 
-   Claude's sessions can push commits but not tags, so Claude hands Anthony this exact command
-   (with the real version and commit hash) with every release.
-7. Name every download with the version: `<Block>-vX.Y.Z-VST3-windows-x64.zip`, and so on.
+   Claude's sessions can push branches and open PRs, but not tags, so Claude hands Anthony this exact command
+   (with the real version and commit hash) with every PR.
+9. Name every download with the version: `<Block>-vX.Y.Z-VST3-windows-x64.zip`, and so on.
