@@ -1,0 +1,142 @@
+# ABassonic design language
+
+How ABassonic's Darkglass Anagram blocks look, read and behave, so that every block feels like part of one family.
+The current blocks are **Defretter** (DEF) and **Monofy** (MFY).
+
+On the Anagram a block can't draw its own settings screen freely: the Anagram builds it from the plugin's metadata
+(names, ranges, units, lists, toggles), in a fixed six-slot grid under the six physical knobs. So most of the brand
+on the device is **consistent wording and behaviour**. The visual brand lives in the **block images** (on the device
+and in the Marketplace), the **desktop UI** (for DAW testing), and later, if we want it, Darkglass's custom styling
+of the settings screen (`dg-custom-styling`, KosmOS 1.14 and later).
+
+Status of each rule: **Rule** = applies to every block; **Open** = still to be decided.
+
+---
+
+## 1. Identity
+
+| Item | Rule |
+|---|---|
+| Maker / vendor | `ABassonic` (`getMaker()` in `PluginDSP.cpp`; LV2 `doap:maintainer`, DAW vendor list, Marketplace) |
+| Block name | One word, Title Case, says what it does or makes: Defretter, Monofy |
+| Abbreviation | Three upper-case letters (`dg:abbreviation`), unique among our blocks: DEF, MFY |
+| LV2 URI | `urn:<block>:anagram`, lower case (e.g. `urn:monofy:anagram`). Never changes after the first release |
+| VST3 IDs | `DISTRHO_PLUGIN_BRAND_ID` / `UNIQUE_ID`: four characters each, unique per block. Never change after the first release |
+| CLAP ID | New blocks: `com.abassonic.<block>`. Existing blocks keep `com.example.<block>` (changing it breaks saved CLAP projects) |
+| Licence | ISC, like DPF |
+| Instrument | `dg:betterSuitedFor dg:bass` |
+
+## 2. Parameters (what the Anagram shows)
+
+### Order
+1. The block's main control(s), the reason the block exists.
+2. Shaping controls.
+3. Tone controls.
+4. Mix (if the block has one).
+5. **Level, always last.**
+
+Bypass and Reset come first in the port list (DPF puts them there) but are handled by the Anagram, not shown as knobs.
+
+Use the six-slot pages deliberately: a page should hold one idea (Defretter: page 1 the "mwah", page 2 tone and output).
+A block that fits on one page (Monofy) should.
+
+### Names
+- Full words, Title Case, no abbreviations where the word fits: **Sensitivity**, not Sens. Exceptions only for a
+  well-known short form (**Freq**, **L/R**).
+- The same word for the same idea in every block: **Mix** (never Blend, Wet), **Level** (never Volume, Output, Gain),
+  **Width**, **Attack**.
+- A linked pair shares its first word: **Hi-Shelf** / **Hi-Shelf Freq**.
+- A toggle is named for what happens when it's **on**: **Swap L/R**, **Invert R**, **Track Sweep**.
+
+### Units and display
+| Kind | Unit | Precision | Notes |
+|---|---|---|---|
+| Level, gains | dB | one decimal (`0.0`) | non-integer port, so the TTL range is written with decimals |
+| Amounts | % | whole numbers | `lv2:integer` |
+| Frequency | Hz | whole numbers | logarithmic (`pprops:logarithmic`); the Anagram switches to kHz above 1000 |
+| On/off | (none) | | `lv2:toggled` |
+| Choice of modes | (none) | | `lv2:enumeration` list (below) |
+
+### Standard ranges and defaults
+| Parameter | Range | Default |
+|---|---|---|
+| Mix | 0–100 % | 100 % |
+| Level | **Open**: Defretter uses −12 to +12 dB, Monofy −24 to +12 dB | 0.0 dB |
+
+Defaults are the setting that sounds right on a typical bass with no tweaking; "off" positions (Mix 0 %, Depth 0 %)
+are never the default unless the block is a utility whose neutral setting is the point (Monofy: Stereo, unchanged).
+
+### Lists (`lv2:enumeration`)
+- Short Title Case labels: **Mono Sum**, **Left Only**.
+- **→** for routing ("Mono Sum → L"). To confirm on the device that the Anagram's font has the arrow; if not, "to".
+- Values are 0, 1, 2… in list order. The order is saved in presets and scenes: **new items only at the end**.
+
+### Quick Pot
+The control you'd most want to change live, without opening the block: Defretter **Mix**, Monofy **Mode**.
+(Whether a list can be the Quick Pot is still to be confirmed on the device.)
+
+### Behaviour
+- Every change is smooth: no zipper noise, no clicks. Gains and mixes are smoothed; a switch (list, toggle, bypass)
+  crossfades over about 20 ms.
+- The block snaps to its saved settings when loaded (no fade-in from the defaults).
+- Bypass (`lv2:enabled`) crossfades and is exactly the input once finished. Reset (`kx:Reset`) clears all state.
+- No latency unless the effect needs it.
+- Mono blocks must behave identically as the two copies the Anagram runs on a stereo signal.
+
+### Description (`getDescription()`)
+One to four sentences, in this order: **what it does**, **where it goes** in the chain (if it matters), **caveats**.
+Plain words, no marketing. Example (Monofy): "Decides what happens to a stereo signal at the end of the chain: … Place
+it last, before the Output. Summing can thin out or cancel wide stereo effects …"
+
+## 3. Block images
+
+Generated, never hand-drawn: `python3 common/tools/make_block_images.py` draws the shared frame and calls the block's
+`tools/block_art.py` for its picture. The frame follows Darkglass's `BLOCK-IMAGES.md` (geometry, drop shadow, OFF
+darkening by 69 %).
+
+| Element | Standard |
+|---|---|
+| Panel | `#1E2025` (30, 32, 37), border `#3E424A` (62, 66, 74), 4 px at 800 |
+| Title | Block name in **Barlow SemiBold** 104 px at 800, `#ECEEF2` (236, 238, 242), centred near the top |
+| Caption | What it does in two or three words, **Barlow Medium** 40 px, upper case, letter-spaced 6, `#969CA8` (150, 156, 168), near the bottom |
+| Line work | Main lines `#BEC4CE` (190, 196, 206); secondary `#787E8A` (120, 126, 138) |
+| Display | The part of the picture that shows the effect "working": **amber `#FFB02E` (255, 176, 46) with a soft glow when ON**, grey `#707278` (112, 114, 120) when OFF. Draw it with `kit.display_line()` |
+| Picture | One simple motif that explains the block at a glance (Defretter: frets fading into a fretless board; Monofy: L and R merging into one). Flat, no gradients, no photos, no text other than single letters (L, R) |
+
+## 4. Desktop UI (VST3/CLAP testing only)
+
+Optional: a block may ship a desktop UI for DAW testing (Defretter does; Monofy uses the DAW's generic controls).
+The Anagram build never includes it. When a block has one, it follows Defretter's `PluginUI.cpp`:
+
+| Role | Colour |
+|---|---|
+| Background | `#1E2025` (30, 32, 37) |
+| Panel | `#26292F` (38, 41, 47) |
+| Border | `#3E424A` (62, 66, 74) |
+| Text | `#ECEEF2` (236, 238, 242); dim `#969CA8` (150, 156, 168); hint `#AAAFBA` (170, 175, 186) |
+| Knob track | `#464A54` (70, 74, 84) |
+| Accent / "on" | amber `#FFB02E` (255, 176, 46); dim `#786446` (120, 100, 70) |
+| Error | `#FF7864` (255, 120, 100) |
+
+Barlow Medium for body text, SemiBold for headings, embedded in the binary (`embed_file()` from `cmake/ABassonic.cmake`);
+desktop downloads include `OFL-Barlow.txt`. Knobs: drag or scroll, Shift for fine, double-click for default; tooltips;
+window scaling 75–200 %.
+
+## 5. Engineering conventions
+
+- DPF, pinned in `cmake/ABassonic.cmake` (one pin for every block).
+- DSP in a framework-free header (`src/<Block>DSP.hpp`) with dependency-free unit tests: happy path and edge cases
+  (NaN/Inf, extreme settings, 8–192 kHz, block sizes, reset, bypass, in-place buffers), also built with `-ffast-math`
+  and on arm64. NaN/Inf checks use bit tests that survive `-ffast-math` (see Defretter's `FloatChecks.hpp`).
+- Post-build TTL patches and the Darkglass validator (`tools/validate-lv2.sh`) on every release that touches
+  parameters or metadata: no errors or warnings.
+- Releases: semantic versioning, 0.x until the block ships, version in one place (`CMakeLists.txt`), a CHANGELOG
+  entry, the version first in the commit message, versioned download names, an annotated tag. See
+  `templates/RELEASING.md`.
+
+## Open decisions
+
+- **Level range**: one standard for every block (−12 to +12 dB, or −24 to +12 dB). Changing a range keeps saved
+  values; only settings outside the new range would be clamped.
+- **Custom settings-screen styling** (`dg-custom-styling`): whether to give our blocks a branded settings background
+  and controls, or keep the Anagram's standard look.

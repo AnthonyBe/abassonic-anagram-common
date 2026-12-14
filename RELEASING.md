@@ -1,0 +1,34 @@
+# Releasing abassonic-anagram-common
+
+Every change that is delivered is a release. The blocks pin this repo by commit (git submodule), so a release here
+changes nothing in a block until that block moves its pin, which is a release of the block.
+
+## Version numbers
+
+Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place).
+
+- **0.x** while the blocks are pre-release.
+- **MINOR**: new helpers, tools or design rules, and anything a block has to adapt to (a renamed function or option,
+  a moved file, a new DPF pin).
+- **PATCH**: fixes and wording that need nothing from the blocks.
+
+## Checklist
+
+1. Make and test the change: `cmake -S . -B build && cmake --build build && (cd build && ctest)` runs the TTL patch
+   tests and the block image tests.
+2. Check each block against the change (build the LV2, run `tools/validate-lv2.sh`, regenerate the images) with the
+   block's `common/` pointing at the new commit. The output must be unchanged unless the change is meant to alter it.
+3. Bump `VERSION`.
+4. Add an entry at the top of `CHANGELOG.md`: version, date, what changed, and what a block must do to adopt it.
+5. Commit with the version first in the message, e.g. `v0.2.0: <summary>`, and push to `main`.
+6. Tag the commit `vX.Y.Z` (annotated) and push the tag:
+
+   ```powershell
+   cd E:\dev\abassonic-anagram-common
+   git pull
+   git tag -a vX.Y.Z <commit> -m "vX.Y.Z: <summary>"
+   git push origin --tags
+   ```
+
+   Claude's sessions can push commits but not tags, so Claude hands Anthony this exact command.
+7. Adopt it in each block (a release of the block): `git -C common checkout vX.Y.Z`, commit the new pin.

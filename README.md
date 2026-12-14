@@ -1,0 +1,99 @@
+# abassonic-anagram-common
+
+Shared build scripts, tools, fonts and design rules for **ABassonic**'s Darkglass Anagram blocks:
+[Defretter](https://github.com/AnthonyBe/anagram-defretter) and [Monofy](https://github.com/AnthonyBe/anagram-monofy).
+
+Current version: **0.1.0** (see [CHANGELOG.md](CHANGELOG.md))
+
+| Path | What it is |
+|---|---|
+| [`DESIGN.md`](DESIGN.md) | The ABassonic design language: naming, parameter conventions, block images, desktop UI |
+| `cmake/ABassonic.cmake` | What a block's `CMakeLists.txt` includes: DPF pin, Anagram bundle extras, common tests, font embedding |
+| `cmake/AddQuickPot.cmake` | Post-build: marks a port as the Anagram Quick Pot (`dg:quickPot`) |
+| `cmake/AddAnagramMetadata.cmake` | Post-build: Darkglass block category, `dg:betterSuitedFor`, decimal ranges |
+| `cmake/EmbedFile.cmake` | Embeds a file (a font) into a C++ header |
+| `cmake/toolchains/mingw-w64-x86_64.cmake` | Cross-builds the Windows VST3 on Linux |
+| `tools/make_block_images.py` | Draws a block's 200×200 ON/OFF images and 800×800 Marketplace image |
+| `tools/validate-lv2.sh` | Runs Darkglass's `lv2-anagram-validate` with all the extensions it needs |
+| `fonts/` | Barlow Medium and SemiBold (SIL Open Font License, `OFL-Barlow.txt`) |
+| `templates/` | `RELEASING.md` and `CLAUDE.md` for a new block |
+| `tests/` | Tests for the TTL patches and the image tool |
+
+## How a block uses it
+
+Each block has this repo as a **git submodule** in `common/`, pinned to one commit, so a change here never reaches
+a block by surprise. Because `common/` sits inside the block's folder, the Anagram Docker container sees it with no
+extra mounts.
+
+Clone a block with its submodule:
+
+```powershell
+git clone --recurse-submodules https://github.com/AnthonyBe/anagram-monofy
+```
+
+In an existing clone, after a `git pull` that moved the pin (the block's CHANGELOG says so):
+
+```powershell
+git submodule update --init
+```
+
+In the block's `CMakeLists.txt`:
+
+```cmake
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/common/cmake/ABassonic.cmake")
+    message(FATAL_ERROR "common/ is empty: run  git submodule update --init")
+endif()
+include(common/cmake/ABassonic.cmake)
+
+abassonic_use_dpf(LOCAL_DIR "${MYBLOCK_DPF_DIR}")    # fetches DPF at the shared pin unless a local checkout is given
+dpf_add_plugin(MyBlock TARGETS lv2 vst3 FILES_DSP PluginDSP.cpp)
+
+abassonic_anagram_lv2_extras(MyBlock                  # only when building the lv2 target
+    QUICK_POT  mix
+    CATEGORY   dg:FilterBlock
+    INSTRUMENT bass)
+
+# with the block's tests:
+enable_testing()
+abassonic_add_common_tests()
+```
+
+Block images, from the block's root:
+
+```sh
+python3 common/tools/make_block_images.py          # reads tools/block_art.py, writes images/
+```
+
+`tools/block_art.py` defines `TITLE`, `CAPTION` and `draw(kit, img, on)`; see the docstring at the top of
+`make_block_images.py` and the blocks' own `block_art.py` for examples.
+
+Validator (Linux or the Anagram container, needs `python3-lilv`):
+
+```sh
+common/tools/validate-lv2.sh build-anagram/bin/MyBlock.lv2
+```
+
+## Moving a block to a new version of this repo
+
+```powershell
+cd E:\dev\anagram-<block>\common
+git fetch --tags
+git checkout vX.Y.Z
+cd ..
+git add common
+```
+
+then rebuild, test and release the block as its `RELEASING.md` says.
+
+## Tests
+
+```sh
+cmake -S . -B build && cmake --build build && (cd build && ctest)
+```
+
+Runs `tests/test_ttl_patch.cmake` (the post-build patches on a sample TTL, including list ports and the cases that
+must fail the build) and `tests/test_block_images.py` (sizes, transparency, ON/OFF colours, the OFF darkening).
+
+## Licence
+
+ISC. The Barlow fonts are under the SIL Open Font License (`fonts/OFL-Barlow.txt`).

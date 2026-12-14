@@ -1,0 +1,11 @@
+# Notes for Claude
+
+- This repo is shared by all of ABassonic's Anagram blocks (Defretter: `AnthonyBe/anagram-defretter`, Monofy:
+  `AnthonyBe/anagram-monofy`), which include it as a git submodule in `common/`. A change here reaches a block only
+  when that block moves its submodule pin, as a release of the block.
+- Every delivered change is a versioned release: bump `VERSION`, add a `CHANGELOG.md` entry, put the version first in
+  the commit message, and give Anthony the exact `git tag` / `git push origin --tags` command (sessions here cannot
+  push tags). See `RELEASING.md`.
+- Before releasing, check every block still builds the same: the TTL patches give the same TTL, and
+  `make_block_images.py` gives pixel-identical images, unless the change is meant to alter them.
+- `DESIGN.md` is the brand guide. Changing a rule there is a decision for Anthony, not a tidy-up.

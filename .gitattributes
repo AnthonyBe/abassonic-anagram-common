@@ -1,0 +1,7 @@
+# Keep Linux line endings in the repo and in checkouts, so files stay valid when
+# built inside the Linux Docker container from a Windows clone.
+* text=auto eol=lf
+
+*.png binary
+*.zip binary
+*.ttf binary

@@ -1,0 +1,16 @@
+# Notes for Claude
+
+<!-- Template from abassonic-anagram-common/templates/CLAUDE.md: replace <Block> / <block> and add block-specific notes. -->
+
+- Every delivered change is a versioned release. Follow `RELEASING.md` every time: bump `VERSION` in
+  `CMakeLists.txt`, add a `CHANGELOG.md` entry, put the version first in the commit message, version the
+  download file names, and give Anthony the exact `git tag` / `git push origin --tags` command
+  (sessions here cannot push tags).
+- Parameter order, LV2 symbols and the order of list items are part of saved presets, scenes and DAW projects.
+  Changing them is a breaking change (see `RELEASING.md`). New list items go at the end.
+- Shared build scripts, tools, fonts and the design rules live in the `common/` submodule
+  (`AnthonyBe/abassonic-anagram-common`). Follow `common/DESIGN.md`. A fix to a shared piece goes into the common
+  repo (its own release), then into each block by moving the submodule pin (a release of the block).
+- The Anagram LV2 build never includes a plugin UI.
+- Anthony works on Windows 11 in `E:\dev\anagram-<block>` and builds for the Anagram in the
+  `darkglass-anagram` Docker container, where the project is mounted at `/root/source`.
