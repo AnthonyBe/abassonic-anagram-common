@@ -139,6 +139,8 @@ window scaling 75–200 %.
 - Releases: semantic versioning, 0.x until the block ships, version in one place (`CMakeLists.txt`), a CHANGELOG
   entry, the version first in the commit message, versioned download names, an annotated tag. See
   `templates/RELEASING.md`.
+- Every change goes through a pull request reviewed by CodeRabbit, merged with a merge commit. Nothing is pushed
+  straight to `main`.
 
 ## Open decisions
 

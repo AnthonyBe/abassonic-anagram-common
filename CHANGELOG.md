@@ -2,6 +2,22 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.1.2 - 2026-12-14
+
+Process only: every change to ABassonic's repos now goes through a pull request. No build or tool changes.
+
+### Changed
+- `RELEASING.md`, `templates/RELEASING.md`, `CLAUDE.md`, `templates/CLAUDE.md`: work on a `release/vX.Y.Z` branch,
+  open a PR into `main`, answer CodeRabbit's review, merge with **Create a merge commit** (squash and rebase rewrite
+  commits, which would break tags and the blocks' `common/` pins), then tag the PR's last commit. A common-repo PR
+  is merged before the block PRs that move their pin to it.
+- `DESIGN.md`: the engineering conventions include the PR rule.
+- `RELEASING.md`, `CLAUDE.md`: CodeRabbit's review of this repo is started with an `@coderabbitai review` comment
+  on the PR (it doesn't start by itself on a repo with fewer than 10 stars).
+- `RELEASING.md`, `templates/RELEASING.md` (from CodeRabbit's review): the checks are repeated on the PR's final
+  commit after review fixes; the template mentions the `@coderabbitai review` trigger; the tag command is given with
+  the final commit's hash once the review is finished, and again if more fixes follow.
+
 ## 0.1.1 - 2026-12-14
 
 ### Changed

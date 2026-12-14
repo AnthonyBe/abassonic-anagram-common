@@ -20,8 +20,17 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
    block's `common/` pointing at the new commit. The output must be unchanged unless the change is meant to alter it.
 3. Bump `VERSION`.
 4. Add an entry at the top of `CHANGELOG.md`: version, date, what changed, and what a block must do to adopt it.
-5. Commit with the version first in the message, e.g. `v0.2.0: <summary>`, and push to `main`.
-6. Tag the commit `vX.Y.Z` (annotated) and push the tag:
+5. Commit on a branch named `release/vX.Y.Z`, with the version first in the commit message (e.g.
+   `v0.2.0: <summary>`). **Never push to `main` directly**: push the branch and open a pull request into `main`,
+   titled like the commit and describing what changed and how the blocks were checked.
+6. Start CodeRabbit's review by commenting `@coderabbitai review` on the PR: this repo is public, so CodeRabbit
+   reviews it line by line, but it doesn't start by itself on a repo with fewer than 10 stars. Comment again after
+   pushing fixes for a fresh review. Answer every comment: fix it with more commits on the same branch, or reply
+   on the PR why not. After the last fix, repeat the checks from steps 1 and 2 that the fixes could affect (this
+   repo's tests, and each block checked against the PR's final commit), before it is merged.
+7. Anthony merges the PR with **Create a merge commit**. Not squash or rebase: both rewrite the commits, which
+   breaks the tag and the blocks' `common/` pins that point at them.
+8. Tag the PR's last commit `vX.Y.Z` (annotated) and push the tag:
 
    ```powershell
    cd E:\dev\abassonic-anagram-common
@@ -30,5 +39,8 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
    git push origin --tags
    ```
 
-   Claude's sessions can push commits but not tags, so Claude hands Anthony this exact command.
-7. Adopt it in each block (a release of the block): `git -C common checkout vX.Y.Z`, commit the new pin.
+   Claude's sessions can push branches and open PRs, but not tags, so Claude hands Anthony this exact command,
+   with the real version and the hash of the PR's final commit, once the review is finished. If more fixes are
+   pushed after that, Claude gives the command again with the new hash.
+9. Adopt it in each block, as a PR and release of the block: `git -C common checkout vX.Y.Z`, commit the new pin.
+   The blocks' PRs that move the pin are merged after this repo's PR.
