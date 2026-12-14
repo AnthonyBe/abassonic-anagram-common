@@ -26,8 +26,8 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
 6. Start CodeRabbit's review by commenting `@coderabbitai review` on the PR: this repo is public, so CodeRabbit
    reviews it line by line, but it doesn't start by itself on a repo with fewer than 10 stars. Comment again after
    pushing fixes for a fresh review. Answer every comment: fix it with more commits on the same branch, or reply
-   on the PR why not. After the last fix, repeat the checks from step 1 that the fixes could affect, on the PR's
-   final commit, before it is merged.
+   on the PR why not. After the last fix, repeat the checks from steps 1 and 2 that the fixes could affect (this
+   repo's tests, and each block checked against the PR's final commit), before it is merged.
 7. Anthony merges the PR with **Create a merge commit**. Not squash or rebase: both rewrite the commits, which
    breaks the tag and the blocks' `common/` pins that point at them.
 8. Tag the PR's last commit `vX.Y.Z` (annotated) and push the tag:
