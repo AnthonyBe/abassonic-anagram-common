@@ -79,14 +79,19 @@ LV2_PATH="$LV2DIR:${LV2_PATH:-/usr/lib/lv2}" \
   "${PYTHON:-python3}" "$HERE/run-validator.py" "$WORK/plugin-dev-setup/lv2-validation/lv2-anagram-validate" \
   --verbose "$LV2DIR/$(basename "$BUNDLE")" 2>&1 | tee "$OUT"
 
-# Known noise: lv2_validate reports KXStudio's own extension files (doap:maintainer/developer given as a web address
-# instead of a foaf:Person), whatever plugin is being validated. Say so when those are the only syntax errors.
-# (The validator's exit code is always 0, so read its output.)
+# Known noise from lv2_validate, whatever plugin is being validated (the validator's exit code is always 0, so read
+# its output):
+#  - KXStudio's own extension files give doap:maintainer/developer as a web address instead of a foaf:Person (6 errors)
+#  - a free plugin lists the Anagram device key as  licns:uri <urn:darkglass:pablito>,  exactly as Darkglass's
+#    LICENSING.md and DPF do it, but Darkglass's license.ttl declares licns:uri's range as lv2:PluginBase (1 error;
+#    Darkglass's own example filter plugin gets it too)
 total=$(grep -c '^error:' "$OUT" || true)
-kx=$(awk '/^error:/ {e=1; next} e && /kxstudio\.sf\.net|kx\.studio/ {n++; e=0} /^error:/ {e=0} END {print n+0}' "$OUT")
+known=$(awk '/^error:/ {e=1; next} e && /kxstudio\.sf\.net|kx\.studio|urn:darkglass:pablito/ {n++; e=0} END {print n+0}' "$OUT")
 echo
-if [ "$total" -gt 0 ] && [ "$total" -eq "$kx" ]; then
-  echo "note: all $total lv2_validate errors above are in KXStudio's extension files, not in $(basename "$BUNDLE")."
+if [ "$total" -gt 0 ] && [ "$total" -eq "$known" ]; then
+  echo "note: all $total lv2_validate errors above are known ones in KXStudio's and Darkglass's extension files," \
+       "not in $(basename "$BUNDLE")."
 elif [ "$total" -gt 0 ]; then
-  echo "note: $total lv2_validate errors, $kx of them in KXStudio's extension files; the rest need fixing."
+  echo "note: $total lv2_validate errors, $known of them known ones in KXStudio's and Darkglass's extension files;" \
+       "the rest need fixing."
 fi

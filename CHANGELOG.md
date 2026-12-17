@@ -17,7 +17,9 @@ Catches up with Darkglass's Plugin-Dev-Setup documentation of 15–16 December 2
 
 ### Added
 - `tools/validate-lv2.sh` checks for `lv2_validate` and `sord_validate`, and ends with a note on whether the syntax
-  errors are only the six known ones in KXStudio's extension files (reported for any plugin) or include real ones.
+  errors are only known ones or include real ones. Known: six in KXStudio's extension files (any plugin), and one for
+  free plugins, whose `licns:uri <urn:darkglass:pablito>` (as Darkglass's LICENSING.md and DPF write it) doesn't fit
+  the range Darkglass's own `license.ttl` gives `licns:uri` (Darkglass's example plugin gets it too).
 
 ### Changed
 - `DESIGN.md`:

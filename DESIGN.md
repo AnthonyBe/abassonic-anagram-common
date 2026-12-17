@@ -140,8 +140,10 @@ window scaling 75–200 %.
   and on arm64. NaN/Inf checks use bit tests that survive `-ffast-math` (see Defretter's `FloatChecks.hpp`).
 - Post-build TTL patches and the Darkglass validator on every release that touches parameters or metadata. Darkglass
   requires plugins to pass it without errors (`REQUIREMENTS.md`, `VALIDATING.md`). `tools/validate-lv2.sh` runs the
-  latest validator with the extensions in place; it points out the six known errors that `lv2_validate` reports in
-  KXStudio's extension files for any plugin, which are not ours to fix. The authoritative run is inside the
+  latest validator with the extensions in place; it points out the known `lv2_validate` errors that aren't ours to
+  fix: six in KXStudio's extension files (any plugin), and one for free blocks, whose `licns:uri
+  <urn:darkglass:pablito>` (as Darkglass's docs and DPF write it) doesn't fit the range Darkglass's own `license.ttl`
+  declares (Darkglass's example plugin gets it too). The authoritative run is inside the
   darkglass-anagram Docker container, on the Anagram build.
 - Releases: semantic versioning, 0.x until the block ships, version in one place (`CMakeLists.txt`), a CHANGELOG
   entry, the version first in the commit message, versioned download names, an annotated tag. See
