@@ -19,7 +19,12 @@ Catches up with Darkglass's Plugin-Dev-Setup documentation of 15–16 December 2
 - `tools/validate-lv2.sh` checks for `lv2_validate` and `sord_validate`, and ends with a note on whether the syntax
   errors are only known ones or include real ones. Known: six in KXStudio's extension files (any plugin), and one for
   free plugins, whose `licns:uri <urn:darkglass:pablito>` (as Darkglass's LICENSING.md and DPF write it) doesn't fit
-  the range Darkglass's own `license.ttl` gives `licns:uri` (Darkglass's example plugin gets it too).
+  the range Darkglass's own `license.ttl` gives `licns:uri` (Darkglass's example plugin gets it too). An error only
+  counts as known when its reason, subject, predicate and object all match one of these exactly.
+- `tools/validate-lv2.sh` (from CodeRabbit's review): passes on the validator's own exit status (e.g. 127 when
+  `PYTHON` doesn't exist) instead of always succeeding; stages and reads back everything in a private folder per run,
+  so two runs sharing a workdir can't mix up their results; updates the shared copies under a lock (two runs at once
+  used to make one fail); covers the darkglass-anagram-debug toolchain.
 
 ### Changed
 - `DESIGN.md`:
