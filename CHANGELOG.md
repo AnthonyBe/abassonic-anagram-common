@@ -2,6 +2,44 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.1.3 - 2026-12-17
+
+Catches up with Darkglass's Plugin-Dev-Setup documentation of 15–16 December 2026 (validation requirement,
+`VALIDATING.md`, KosmOS 1.21 categories) and records the free/paid decision per block.
+
+### Fixed
+- `tools/validate-lv2.sh` silently kept using an old validator: `git pull --ff-only` can't move a shallow clone to a
+  newer commit, and the failure was ignored. It now fetches the latest commit of each repo every run, stops on
+  failure, and prints the validator version it ran.
+- `tools/validate-lv2.sh` now sets up the folders the validator's new `lv2_validate` syntax check reads the extension
+  definitions from (`$WORKDIR/darkglass-anagram/target/usr/lib/lv2`, as in the Docker toolchain); inside the
+  container it uses the toolchain's own. Without this every Darkglass property showed up as an error.
+
+### Added
+- `tools/validate-lv2.sh` checks for `lv2_validate` and `sord_validate`, and ends with a note on whether the syntax
+  errors are only known ones or include real ones. Known: six in KXStudio's extension files (any plugin), and one for
+  free plugins, whose `licns:uri <urn:darkglass:pablito>` (as Darkglass's LICENSING.md and DPF write it) doesn't fit
+  the range Darkglass's own `license.ttl` gives `licns:uri` (Darkglass's example plugin gets it too). An error only
+  counts as known when its reason, subject, predicate and object all match one of these exactly.
+- `tools/validate-lv2.sh` (from CodeRabbit's reviews): passes on the validator's own exit status (e.g. 127 when
+  `PYTHON` doesn't exist) instead of always succeeding; each run works in its own temporary folder with its own fresh
+  copy of the validator and extensions (about 2 seconds), so runs can't mix up results or clash while updating, and
+  there is no shared copy or lock to go stale; Ctrl-C and other signals still clean up; covers the
+  darkglass-anagram-debug toolchain.
+
+### Changed
+- `DESIGN.md`:
+  - Category: a Darkglass category together with an LV2 class, with the KosmOS 1.21 names (Defretter: *EQs, Filters
+    & Dynamics › Filter*; Monofy: *Loaders & Utilities › Utility*).
+  - Free or paid, per block: paid blocks use `DISTRHO_PLUGIN_IS_COMMERCIAL 1` and a proprietary licence, free blocks
+    `0` and ISC. **Defretter is paid, Monofy is free.**
+  - Copy protection: Darkglass's libnickel for every block, which DPF adds by itself in the Anagram build.
+  - Parameter names: at most 16 characters (Anagram limit).
+  - Engineering: passing Darkglass's validator without errors is a Darkglass requirement.
+  - Open decisions: greying out controls that do nothing in the current mode, pending DPF support for Darkglass's
+    `control-port-state-update` extension.
+- `README.md`: validator needs.
+
 ## 0.1.2 - 2026-12-14
 
 Process only: every change to ABassonic's repos now goes through a pull request. No build or tool changes.

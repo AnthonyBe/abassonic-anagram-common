@@ -23,8 +23,10 @@ Status of each rule: **Rule** = applies to every block; **Open** = still to be d
 | LV2 URI | `urn:<block>:anagram`, lower case (e.g. `urn:monofy:anagram`). Never changes after the first release |
 | VST3 IDs | `DISTRHO_PLUGIN_BRAND_ID` / `UNIQUE_ID`: four characters each, unique per block. Never change after the first release |
 | CLAP ID | New blocks: `com.abassonic.<block>`. Existing blocks keep `com.example.<block>` (changing it breaks saved CLAP projects) |
-| Licence | ISC, like DPF |
+| Category | A Darkglass category (`dg:<Name>Block`, see Darkglass's `CATEGORIES.md`) **together with** the closest LV2 class; the Darkglass validator warns without the first. Defretter: `dg:FilterBlock` + `lv2:FilterPlugin` (*EQs, Filters & Dynamics › Filter* from KosmOS 1.21); Monofy: `dg:UtilityBlock` + `lv2:UtilityPlugin` (*Loaders & Utilities › Utility*) |
 | Instrument | `dg:betterSuitedFor dg:bass` |
+| Free or paid | Decided per block. **Paid**: `DISTRHO_PLUGIN_IS_COMMERCIAL 1`, runs only with a licence for that block (without one it runs as a trial); licence: proprietary, all rights reserved. **Free**: `DISTRHO_PLUGIN_IS_COMMERCIAL 0`, runs on any Anagram; licence: ISC. Defretter is paid, Monofy is free |
+| Copy protection | Darkglass's libnickel for every block, free ones included, as Darkglass asks (`LICENSING.md`). DPF links it and writes the `licns:` metadata by itself in the Anagram build (the Docker toolchain's `-D_DARKGLASS_DEVICE_PABLITO`); nothing to add per block |
 
 ## 2. Parameters (what the Anagram shows)
 
@@ -47,6 +49,8 @@ A block that fits on one page (Monofy) should.
   **Width**, **Attack**.
 - A linked pair shares its first word: **Hi-Shelf** / **Hi-Shelf Freq**.
 - A toggle is named for what happens when it's **on**: **Swap L/R**, **Invert R**, **Track Sweep**.
+- At most **16 characters**: the Anagram's limit for a parameter name (longer names need an `lv2:shortName`, which
+  DPF doesn't write; so keep the name itself short). List labels have no such limit, but keep them short too.
 
 ### Units and display
 | Kind | Unit | Precision | Notes |
@@ -134,8 +138,13 @@ window scaling 75–200 %.
 - DSP in a framework-free header (`src/<Block>DSP.hpp`) with dependency-free unit tests: happy path and edge cases
   (NaN/Inf, extreme settings, 8–192 kHz, block sizes, reset, bypass, in-place buffers), also built with `-ffast-math`
   and on arm64. NaN/Inf checks use bit tests that survive `-ffast-math` (see Defretter's `FloatChecks.hpp`).
-- Post-build TTL patches and the Darkglass validator (`tools/validate-lv2.sh`) on every release that touches
-  parameters or metadata: no errors or warnings.
+- Post-build TTL patches and the Darkglass validator on every release that touches parameters or metadata. Darkglass
+  requires plugins to pass it without errors (`REQUIREMENTS.md`, `VALIDATING.md`). `tools/validate-lv2.sh` runs the
+  latest validator with the extensions in place; it points out the known `lv2_validate` errors that aren't ours to
+  fix: six in KXStudio's extension files (any plugin), and one for free blocks, whose `licns:uri
+  <urn:darkglass:pablito>` (as Darkglass's docs and DPF write it) doesn't fit the range Darkglass's own `license.ttl`
+  declares (Darkglass's example plugin gets it too). The authoritative run is inside the
+  darkglass-anagram Docker container, on the Anagram build.
 - Releases: semantic versioning, 0.x until the block ships, version in one place (`CMakeLists.txt`), a CHANGELOG
   entry, the version first in the commit message, versioned download names, an annotated tag. See
   `templates/RELEASING.md`.
@@ -146,3 +155,6 @@ window scaling 75–200 %.
 
 - **Custom settings-screen styling** (`dg-custom-styling`): whether to give our blocks a branded settings background
   and controls, or keep the Anagram's standard look.
+- **Greying out controls that do nothing in the current mode** (Darkglass's `control-port-state-update` extension,
+  "inactive" state; e.g. Monofy's Width and Swap L/R outside Stereo). Wanted, but DPF doesn't support the extension
+  yet (checked on DPF `develop`, 2026-12-05): needs DPF support first.
