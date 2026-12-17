@@ -21,10 +21,11 @@ Catches up with Darkglass's Plugin-Dev-Setup documentation of 15–16 December 2
   free plugins, whose `licns:uri <urn:darkglass:pablito>` (as Darkglass's LICENSING.md and DPF write it) doesn't fit
   the range Darkglass's own `license.ttl` gives `licns:uri` (Darkglass's example plugin gets it too). An error only
   counts as known when its reason, subject, predicate and object all match one of these exactly.
-- `tools/validate-lv2.sh` (from CodeRabbit's review): passes on the validator's own exit status (e.g. 127 when
-  `PYTHON` doesn't exist) instead of always succeeding; stages and reads back everything in a private folder per run,
-  so two runs sharing a workdir can't mix up their results; updates the shared copies under a lock (two runs at once
-  used to make one fail); covers the darkglass-anagram-debug toolchain.
+- `tools/validate-lv2.sh` (from CodeRabbit's reviews): passes on the validator's own exit status (e.g. 127 when
+  `PYTHON` doesn't exist) instead of always succeeding; each run works in its own temporary folder with its own fresh
+  copy of the validator and extensions (about 2 seconds), so runs can't mix up results or clash while updating, and
+  there is no shared copy or lock to go stale; Ctrl-C and other signals still clean up; covers the
+  darkglass-anagram-debug toolchain.
 
 ### Changed
 - `DESIGN.md`:

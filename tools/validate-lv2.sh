@@ -9,8 +9,9 @@
 # sordi). For the validator's binary check (it runs the plugin under valgrind) also build its tiny-host once and put
 # it on PATH; without it the validator says so and skips that part. PYTHON: a python3 with lilv (default: python3).
 #
-# <workdir> (default: ~/.cache/abassonic-validate) holds up-to-date copies of Plugin-Dev-Setup, Darkglass
-# LV2-Extensions and KXStudio LV2-Extensions, and the LV2 folders the validator reads.
+# <workdir> (default: ~/.cache/abassonic-validate) is where each run makes its own temporary folder, with fresh copies
+# of Plugin-Dev-Setup, Darkglass LV2-Extensions and KXStudio LV2-Extensions and the LV2 folders the validator reads.
+# The folder is removed when the run ends.
 #
 # Inside Darkglass's darkglass-anagram Docker container ($WORKDIR/darkglass-anagram exists) the validator reads the
 # extension definitions from the toolchain itself, as Darkglass intends; elsewhere this script lays out the same
@@ -32,51 +33,29 @@ for tool in git lv2_validate sord_validate; do
   command -v "$tool" >/dev/null 2>&1 || { echo "validate-lv2.sh: '$tool' not found (see the Needs: line at the top)" >&2; exit 2; }
 done
 
-# Always the latest version of each repo. A shallow clone can't "git pull --ff-only" to a newer commit, so fetch the
-# tip and move to it; any failure stops the script instead of silently validating with an old copy.
-update() { # url dir
-  if [ -d "$WORK/$2/.git" ]; then
-    git -C "$WORK/$2" fetch -q --depth 1 origin HEAD
-    git -C "$WORK/$2" reset -q --hard FETCH_HEAD
-  else
-    rm -rf "${WORK:?}/$2"
-    git clone -q --depth 1 "$1" "$WORK/$2"
-  fi
-}
-# One run at a time updates the shared copies (mkdir is atomic, and works without flock); a lock left behind by a
-# killed run is taken over after 10 minutes.
-LOCK="$WORK/.update-lock"
-waited=0
-until mkdir "$LOCK" 2>/dev/null; do
-  if [ "$waited" -ge 600 ]; then
-    echo "validate-lv2.sh: taking over a stale lock ($LOCK)" >&2
-    rm -rf "$LOCK"
-    waited=0
-    continue
-  fi
-  sleep 1
-  waited=$((waited + 1))
-done
-trap 'rm -rf "$LOCK"' EXIT
-update https://github.com/Darkglass-Electronics/Plugin-Dev-Setup plugin-dev-setup
-update https://github.com/Darkglass-Electronics/LV2-Extensions dg-ext
-update https://github.com/KXStudio/LV2-Extensions kx-ext
-
-echo "validator: Plugin-Dev-Setup $(git -C "$WORK/plugin-dev-setup" log -1 --format='%h (%cd)' --date=short)," \
-     "LV2-Extensions $(git -C "$WORK/dg-ext" log -1 --format='%h (%cd)' --date=short)"
-
-# (folders and files of older versions of this script, which staged into the workdir itself)
-rm -rf "$WORK/lv2" "$WORK/sysroot" "$WORK/last-run.txt"
-
-# Everything a run stages or reads back lives in its own folder, so two runs sharing a workdir can't mix them up.
+# Each run works in its own temporary folder and fetches its own fresh copy of the validator and the extensions
+# (shallow clones, about 2 seconds and 7 MB). So it always uses the latest versions, nothing is shared between runs
+# that could get mixed up or locked, and a failed fetch stops the run instead of leaving an old copy in use.
 RUN=$(mktemp -d "$WORK/run.XXXXXX")
-trap 'rm -rf "$RUN" "$LOCK"' EXIT
-cp -r "$WORK/plugin-dev-setup/lv2-validation" "$RUN/lv2-validation"
+trap 'rm -rf "$RUN"' EXIT
+trap 'exit 129' HUP   # dash runs no EXIT trap for an unhandled signal: exit through it instead
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+fetch() { # url dir
+  git clone -q --depth 1 "$1" "$RUN/$2"
+}
+fetch https://github.com/Darkglass-Electronics/Plugin-Dev-Setup plugin-dev-setup
+fetch https://github.com/Darkglass-Electronics/LV2-Extensions dg-ext
+fetch https://github.com/KXStudio/LV2-Extensions kx-ext
+
+echo "validator: Plugin-Dev-Setup $(git -C "$RUN/plugin-dev-setup" log -1 --format='%h (%cd)' --date=short)," \
+     "LV2-Extensions $(git -C "$RUN/dg-ext" log -1 --format='%h (%cd)' --date=short)"
 
 # the bundle under test, with the extensions lilv needs to resolve its properties
 LV2DIR="$RUN/lv2"
 mkdir -p "$LV2DIR"
-cp -r "$WORK"/dg-ext/dg-*.lv2 "$WORK"/kx-ext/kx-*.lv2 "$LV2DIR/"
+cp -r "$RUN"/dg-ext/dg-*.lv2 "$RUN"/kx-ext/kx-*.lv2 "$LV2DIR/"
 cp -r "$BUNDLE" "$LV2DIR/"
 
 # The validator takes the extension definitions from $WORKDIR/darkglass-anagram[-debug]/target/usr/lib/lv2 (or
@@ -88,23 +67,19 @@ else
   SYSROOT="$RUN/sysroot"
   for t in darkglass-anagram/target darkglass-anagram-debug/target target; do
     mkdir -p "$SYSROOT/$t/usr/lib/lv2"
-    cp -r "$WORK"/dg-ext/dg-*.lv2 "$WORK"/kx-ext/kx-*.lv2 "$SYSROOT/$t/usr/lib/lv2/"
+    cp -r "$RUN"/dg-ext/dg-*.lv2 "$RUN"/kx-ext/kx-*.lv2 "$SYSROOT/$t/usr/lib/lv2/"
   done
   WORKDIR="$SYSROOT"
   export WORKDIR
   echo "extensions: from the cloned LV2-Extensions ($SYSROOT)"
 fi
 
-# Everything this run needs is now in $RUN: let other runs update the shared copies.
-rm -rf "$LOCK"
-trap 'rm -rf "$RUN"' EXIT
-
 # run-validator.py makes older distro lilv bindings (Ubuntu 24.04's python3-lilv) work with the validator.
 # Not piped through tee: the validator's own exit status must reach the caller (e.g. 127 if PYTHON doesn't exist).
 OUT="$RUN/validator-output.txt"
 rc=0
 LV2_PATH="$LV2DIR:${LV2_PATH:-/usr/lib/lv2}" \
-  "${PYTHON:-python3}" "$HERE/run-validator.py" "$RUN/lv2-validation/lv2-anagram-validate" \
+  "${PYTHON:-python3}" "$HERE/run-validator.py" "$RUN/plugin-dev-setup/lv2-validation/lv2-anagram-validate" \
   --verbose "$LV2DIR/$(basename "$BUNDLE")" >"$OUT" 2>&1 || rc=$?
 cat "$OUT"
 if [ "$rc" -ne 0 ]; then
