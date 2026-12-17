@@ -3,7 +3,7 @@
 Shared build scripts, tools, fonts and design rules for **ABassonic**'s Darkglass Anagram blocks:
 [Defretter](https://github.com/AnthonyBe/anagram-defretter) and [Monofy](https://github.com/AnthonyBe/anagram-monofy).
 
-Current version: **0.1.2** (see [CHANGELOG.md](CHANGELOG.md))
+Current version: **0.1.3** (see [CHANGELOG.md](CHANGELOG.md))
 
 | Path | What it is |
 |---|---|
@@ -67,7 +67,8 @@ python3 common/tools/make_block_images.py          # reads tools/block_art.py, w
 `tools/block_art.py` defines `TITLE`, `CAPTION` and `draw(kit, img, on)`; see the docstring at the top of
 `make_block_images.py` and the blocks' own `block_art.py` for examples.
 
-Validator (Linux or the Anagram container, needs `python3-lilv`):
+Validator (Linux or the Anagram container; needs `python3-lilv`, `lv2-dev` and `sordi`). It always fetches the latest
+Darkglass validator and extensions, and says which version it ran:
 
 ```sh
 common/tools/validate-lv2.sh build-anagram/bin/MyBlock.lv2
