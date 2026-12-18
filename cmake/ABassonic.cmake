@@ -8,7 +8,7 @@
 #   abassonic_anagram_lv2_extras(MyBlock
 #       QUICK_POT  mix                 # lv2:symbol of the Quick Pot port
 #       CATEGORY   dg:FilterBlock      # Darkglass block category (dg-properties.lv2)
-#       INSTRUMENT bass)               # dg:betterSuitedFor
+#       INSTRUMENT bass)               # dg:betterSuitedFor; leave out for a block suited to all instruments
 #   abassonic_add_common_tests()       # inside the block's "tests" option, after enable_testing()
 #
 # SPDX-License-Identifier: ISC
@@ -50,20 +50,26 @@ endmacro()
 # ---------------------------------------------------------------------------------------------------------------------
 # Anagram LV2 bundle extras
 
-# abassonic_anagram_lv2_extras(<target> QUICK_POT <symbol> CATEGORY <dg:...Block> INSTRUMENT <bass|guitar>
+# abassonic_anagram_lv2_extras(<target> QUICK_POT <symbol> CATEGORY <dg:...Block> [INSTRUMENT <bass|guitar>]
 #                              [IMAGES_DIR <dir>])
 #   - copies <IMAGES_DIR>/anagram-block-on.png and -off.png (default: <block>/images) into the LV2 bundle
-#   - after DPF's TTL generator: marks the Quick Pot port, adds the Darkglass category and instrument, and writes the
-#     ranges of non-integer control ports with a decimal point (see AddQuickPot.cmake, AddAnagramMetadata.cmake)
+#   - after DPF's TTL generator: marks the Quick Pot port, adds the Darkglass category and (if given) the instrument,
+#     and writes the ranges of non-integer control ports with a decimal point (see AddQuickPot.cmake,
+#     AddAnagramMetadata.cmake). Without INSTRUMENT the Anagram treats the block as suited to all instruments.
 function(abassonic_anagram_lv2_extras TARGET)
   cmake_parse_arguments(ARG "" "QUICK_POT;CATEGORY;INSTRUMENT;IMAGES_DIR" "" ${ARGN})
-  foreach(_req QUICK_POT CATEGORY INSTRUMENT)
+  foreach(_req QUICK_POT CATEGORY)
     if(NOT ARG_${_req})
       message(FATAL_ERROR "abassonic_anagram_lv2_extras: ${_req} is required")
     endif()
   endforeach()
   if(NOT ARG_IMAGES_DIR)
     set(ARG_IMAGES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/images")
+  endif()
+
+  set(_instrument_arg)
+  if(ARG_INSTRUMENT)
+    set(_instrument_arg "-DINSTRUMENT=${ARG_INSTRUMENT}")
   endif()
 
   get_target_property(_bundle ${TARGET} LV2_BUNDLE)
@@ -82,7 +88,7 @@ function(abassonic_anagram_lv2_extras TARGET)
     COMMAND ${CMAKE_COMMAND}
       -DBUNDLE_DIR=${_bundle}
       -DCATEGORY=${ARG_CATEGORY}
-      -DINSTRUMENT=${ARG_INSTRUMENT}
+      ${_instrument_arg}
       -P "${ABASSONIC_COMMON_DIR}/cmake/AddAnagramMetadata.cmake"
     VERBATIM
   )

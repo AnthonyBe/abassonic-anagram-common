@@ -3,7 +3,7 @@
 Shared build scripts, tools, fonts and design rules for **ABassonic**'s Darkglass Anagram blocks:
 [Defretter](https://github.com/AnthonyBe/anagram-defretter) and [Monofy](https://github.com/AnthonyBe/anagram-monofy).
 
-Current version: **0.1.3** (see [CHANGELOG.md](CHANGELOG.md))
+Current version: **0.2.0** (see [CHANGELOG.md](CHANGELOG.md))
 
 | Path | What it is |
 |---|---|
@@ -51,7 +51,7 @@ dpf_add_plugin(MyBlock TARGETS lv2 vst3 FILES_DSP PluginDSP.cpp)
 abassonic_anagram_lv2_extras(MyBlock                  # only when building the lv2 target
     QUICK_POT  mix
     CATEGORY   dg:FilterBlock
-    INSTRUMENT bass)
+    INSTRUMENT bass)                                  # or guitar; leave out for a block suited to all instruments
 
 # with the block's tests:
 enable_testing()

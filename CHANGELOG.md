@@ -2,6 +2,26 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.2.0 - 2026-12-18
+
+The instrument becomes optional, following Darkglass's `CATEGORIES.md` of 17 December 2026: a plugin without
+`dg:betterSuitedFor` is treated as suited to all instruments.
+
+### Changed
+- `abassonic_anagram_lv2_extras()` and `cmake/AddAnagramMetadata.cmake`: `INSTRUMENT` is optional. Left out, no
+  `dg:betterSuitedFor` is written. When given it must be `bass` or `guitar` (the only values Darkglass allows); anything
+  else fails the build. Blocks that pass `INSTRUMENT bass` build exactly as before.
+- `DESIGN.md`: `dg:bass` for blocks made for bass (Defretter); no instrument for blocks just as useful on any
+  instrument (Monofy).
+
+### Fixed
+- `AddAnagramMetadata.cmake` kept an existing `dg:betterSuitedFor` line, so an incremental build where DPF didn't
+  regenerate the TTL could keep an old instrument after `INSTRUMENT` changed. It now replaces or removes the line.
+
+### Tests
+- `tests/test_ttl_patch.cmake`: 44 checks (13 new): no instrument, guitar, switching instrument and dropping it on an
+  already patched file, and `drums` / `Bass` failing without touching the file.
+
 ## 0.1.3 - 2026-12-17
 
 Catches up with Darkglass's Plugin-Dev-Setup documentation of 15–16 December 2026 (validation requirement,
