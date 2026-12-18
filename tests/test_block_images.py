@@ -205,10 +205,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check(frames[4].tobytes() == off.crop(box).tobytes(), "variants: OFF frame of STATIC_VARIANT = fixed OFF image")
     check(len({f.tobytes() for f in frames}) == 6, "variants: every frame differs")
     check(all(f.getchannel("A").getextrema() == (255, 255) for f in frames), "variants: frames are opaque")
+    check("anagram-block-frames.png" in written, "variants: block background strip written")
+    bg = Image.open(os.path.join(tmp, "images", "anagram-block-frames.png"))
+    check(bg.size == (400, 200), f"variants: background strip is 400 x 200 ({bg.size})")
+    check(bg.crop((0, 0, 200, 200)).tobytes() == on.tobytes() and bg.crop((200, 0, 400, 200)).tobytes() == off.tobytes(),
+          "variants: background strip is the fixed ON image, then the fixed OFF image")
 
     # the sprite goes away when the art no longer has variants
     mbi.generate(write(tmp, "variant_art.py", PEDAL), tmp)
-    check(not os.path.exists(os.path.join(tmp, "images", "anagram-block-sprite.png")), "variants: stale sprite removed")
+    check(not os.path.exists(os.path.join(tmp, "images", "anagram-block-sprite.png"))
+          and not os.path.exists(os.path.join(tmp, "images", "anagram-block-frames.png")), "variants: stale strips removed")
 
     # --- art files that must be rejected
     base = 'TITLE = "x"\nBODY = (1, 2, 3)\n'

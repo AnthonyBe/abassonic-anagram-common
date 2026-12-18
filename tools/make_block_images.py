@@ -47,12 +47,15 @@ Outputs (relative to --project, default: the current folder):
   images/anagram-block-off.png                  200 x 200, OFF  (goes in the LV2 bundle)
   images/marketplace/anagram-block-on-800.png   800 x 800, ON   (for the Anagram Marketplace)
   images/anagram-block-sprite.png               only with VARIANTS and SPRITE_BOX, see below
+  images/anagram-block-frames.png               only with VARIANTS and SPRITE_BOX: the fixed ON and OFF images
+                                                side by side (400 x 200), the block background the styling needs
 
 Variants: Darkglass's custom-styling extension can lay a strip of frames over part of the block image and show the
 frame that matches a control port's value (STYLING.md, "Block Image"). With VARIANTS and SPRITE_BOX the tool writes
 that strip: the SPRITE_BOX part of the 200-px block, one frame per variant ON, then one per variant OFF, left to right
-(2 x len(VARIANTS) frames, each SPRITE_BOX / 4 in size). Which frame the Anagram picks for which value is still to be
-confirmed on a device, so the layout may change.
+(2 x len(VARIANTS) frames, each SPRITE_BOX / 4 in size). The styling also needs a background for the block (its
+dgcs:path, frames ON then OFF), so the tool writes the fixed ON and OFF images side by side as well. Which frame the
+Anagram picks for which value is still to be confirmed on a device, so the layout may change.
 
 Guidelines applied (Plugin-Dev-Setup BLOCK-IMAGES.md, 2026-11-21):
   - designed at 800 x 800, then scaled down to 200 x 200
@@ -631,7 +634,13 @@ def generate(art_path, project):
     written = ["marketplace/anagram-block-on-800.png", "anagram-block-on.png", "anagram-block-off.png"]
 
     sprite_path = os.path.join(out, "anagram-block-sprite.png")
+    frames_path = os.path.join(out, "anagram-block-frames.png")
     if has_variants(art) and hasattr(art, "SPRITE_BOX"):
+        frames = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
+        frames.paste(on800.resize((200, 200), Image.BOX), (0, 0))
+        frames.paste(off800.resize((200, 200), Image.BOX), (200, 0))
+        frames.save(frames_path)
+        written.append("anagram-block-frames.png")
         box = tuple(c // 4 for c in art.SPRITE_BOX)
         fw, fh = box[2] - box[0], box[3] - box[1]
         n = len(art.VARIANTS)
@@ -643,8 +652,10 @@ def generate(art_path, project):
                 sprite.paste(frame.resize((200, 200), Image.BOX).crop(box), ((state * n + i) * fw, 0))
         sprite.save(sprite_path)
         written.append("anagram-block-sprite.png")
-    elif os.path.exists(sprite_path):
-        os.remove(sprite_path)   # left over from a version of the art that had variants
+    else:
+        for path in (sprite_path, frames_path):
+            if os.path.exists(path):
+                os.remove(path)  # left over from a version of the art that had variants
     return written
 
 

@@ -15,7 +15,8 @@ Rules blocks on the Anagram Marketplace.
 - Variants, for a picture that follows a setting: `VARIANTS`, `STATIC_VARIANT` (the variant used for the fixed
   images), `knobs(variant)` and `draw(kit, img, on, variant)`. With `SPRITE_BOX` as well, the tool writes
   `images/anagram-block-sprite.png`, the strip of frames that Darkglass's block-image styling lays over the block
-  (each variant ON, then each variant OFF). Its layout is still to be confirmed on a device.
+  (each variant ON, then each variant OFF), and `images/anagram-block-frames.png`, the fixed ON and OFF images side by
+  side, which the styling needs as the block's background. Their layout is still to be confirmed on a device.
 - `kit.text()`: letter-spaced, engraved text for a block's picture.
 - The art file is checked before drawing: body colour, knobs and selectors, variants and `SPRITE_BOX` must make sense,
   or the tool stops with a message saying what is wrong.
