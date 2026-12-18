@@ -2,6 +2,52 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.3.0 - 2026-12-18
+
+New block-image style: the pedal frame, chosen by Anthony after looking at the Darkglass, Dirty Boys Audio and Box of
+Rules blocks on the Anagram Marketplace.
+
+### Added
+- `tools/make_block_images.py`: the **pedal frame**, used when the block's art file defines `BODY`. It draws a
+  pedal-style enclosure in the block's colour (shaded, brushed metal, bevel, corner screws), a row of 1 to 4 knobs or
+  selectors with their labels (`KNOBS`), a recessed window for the block's picture (`kit.WINDOW`), an amber LED that is
+  lit when ON, the block name and the ABASSONIC line. Pillow only, as before.
+- Variants, for a picture that follows a setting: `VARIANTS`, `STATIC_VARIANT` (the variant used for the fixed
+  images), `knobs(variant)` and `draw(kit, img, on, variant)`. With `SPRITE_BOX` as well, the tool writes
+  `images/anagram-block-sprite.png`, the strip of frames that Darkglass's block-image styling lays over the block
+  (each variant ON, then each variant OFF), and `images/anagram-block-frames.png`, the fixed ON and OFF images side by
+  side, which the styling needs as the block's background. Their layout is still to be confirmed on a device.
+- `kit.text()`: letter-spaced, engraved text for a block's picture.
+- The tool draws and checks every image first and only then writes them, all together (each to a temporary file,
+  then put in place), so a failure part-way leaves the previous images as they were. This matters most for the
+  background and sprite strips, which must match each other. If putting one file in place fails, the ones already
+  replaced are put back; one that can't be put back keeps its previous version beside it (`.previous`), with a
+  warning saying where. Warnings can never stop a rollback or hide the error that caused it. A previous
+  version is only deleted once every image is in place, so a failure or Ctrl-C at any point can't lose an image.
+- The pedal frame's names (`KNOBS`, `knobs`, `VARIANTS`, `STATIC_VARIANT`, `SPRITE_BOX`) are reserved in art files:
+  a legacy art file (no `BODY`) that defines one is stopped with a message. Neither block's art uses them. The images keep their permissions (new ones get the usual ones), and failing to delete a
+  strip left over from art that no longer has variants only warns (from CodeRabbit's reviews).
+- The art file is compiled from its source every time, never from Python's bytecode cache, which could load a
+  stale version of a file edited twice within a second (from CodeRabbit's review).
+- The art file is checked before drawing: body colour, knobs and selectors, variants and `SPRITE_BOX` must make sense,
+  or the tool stops with a message saying what is wrong.
+- Australian English for documentation, code comments and user-facing text: a rule in `CLAUDE.md`,
+  `templates/CLAUDE.md` and `DESIGN.md` (engineering conventions).
+- `DESIGN.md`: the pedal frame's standards (enclosure, knobs, window, picture, display, LED, name, vendor, variants),
+  and an open decision on pictures that follow a setting.
+
+### Changed
+- `kit.display_line()` takes widths that aren't whole numbers.
+- `README.md`: current version 0.3.0.
+
+### Unchanged
+- Art files without `BODY` get the legacy frame, pixel for pixel: Defretter's and Monofy's current images come out
+  identical.
+
+### For the blocks
+- To adopt the pedal frame: move `common/` to v0.3.0, rewrite `tools/block_art.py` with `BODY`, `KNOBS` and a `draw()`
+  that draws inside `kit.WINDOW` (`CAPTION` is no longer used), regenerate the images. A release of the block.
+
 ## 0.2.0 - 2026-12-18
 
 The instrument becomes optional, following Darkglass's `CATEGORIES.md` of 17 December 2026: a plugin without

@@ -7,6 +7,8 @@ Needs Pillow. Exit code 0 when everything passes.
 SPDX-License-Identifier: ISC
 """
 
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -106,6 +108,354 @@ def draw(kit, img, on):
         check(False, "a transparent pixel inside the face is caught")
     except SystemExit:
         check(True, "a transparent pixel inside the face is caught")
+
+
+# --- pedal frame -------------------------------------------------------------------------------------------------
+
+PEDAL = '''
+TITLE = "Pedal"
+BODY = (33, 77, 92)
+KNOBS = [("ONE", 0.0), ("TWO", 0.5), ("SEL", 2, 4)]
+
+def draw(kit, img, on):
+    s = kit.s
+    x0, y0, x1, y1 = kit.WINDOW
+    kit.display_line(img, [(s(x0 + 40), s(420)), (s(x1 - 40), s(420))], 14, on)
+'''
+
+VARIANT_ART = '''
+TITLE = "Variants"
+BODY = (87, 51, 92)
+VARIANTS = ["a", "b", "c"]
+STATIC_VARIANT = 1
+SPRITE_BOX = (144, 72, 656, 536)
+
+def knobs(variant):
+    return [("SEL", variant, 3), ("LVL", 0.5)]
+
+def draw(kit, img, on, variant):
+    s = kit.s
+    x0, y0, x1, y1 = kit.WINDOW
+    y = 340 + 70 * variant
+    kit.display_line(img, [(s(x0 + 40), s(y)), (s(x1 - 40), s(y))], 14, on)
+'''
+
+
+def write(folder, name, text):
+    path = os.path.join(folder, name)
+    with open(path, "w") as f:
+        f.write(text)
+    return path
+
+
+_rejects = 0
+
+
+def rejected(folder, text, why):
+    global _rejects
+    _rejects += 1
+    path = write(folder, f"reject_art_{_rejects}.py", text)  # a file of its own for each case
+    try:
+        mbi.load_art(path)
+        check(False, why)
+    except SystemExit:
+        check(True, why)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    art = write(tmp, "block_art.py", PEDAL)
+    written = mbi.generate(art, tmp)
+    check(len(written) == 3, "pedal: three files written")
+    on = Image.open(os.path.join(tmp, "images", "anagram-block-on.png"))
+    off = Image.open(os.path.join(tmp, "images", "anagram-block-off.png"))
+    big = Image.open(os.path.join(tmp, "images", "marketplace", "anagram-block-on-800.png"))
+    check(on.size == (200, 200) and off.size == (200, 200) and big.size == (800, 800), "pedal: image sizes")
+    check(on.getpixel((0, 0))[3] == 0 and on.getpixel((100, 100))[3] == 255, "pedal: transparent corner, opaque face")
+    kit = mbi.Kit()
+    kit.check_opaque(big)
+    check(True, "pedal: face has no see-through pixels")
+
+    # display line at 420 of 800 -> 105 of 200: amber when ON, grey when OFF
+    r, g, b = mean_rgb(on, (70, 104, 130, 106))
+    check(r > 200 and g > 130 and b < 120, f"pedal: ON display is amber ({r:.0f}, {g:.0f}, {b:.0f})")
+    r2, g2, b2 = mean_rgb(off, (70, 104, 130, 106))
+    check(abs(r2 - b2) < 15 and r2 < 60, f"pedal: OFF display is dark grey ({r2:.0f}, {g2:.0f}, {b2:.0f})")
+
+    # the LED (400, 570 at 800 -> 100, 142.5): lit amber when ON, unlit when OFF
+    r, g, b = mean_rgb(on, (99, 141, 101, 144))
+    check(r > 220 and g > 160 and b < 170, f"pedal: ON LED is lit ({r:.0f}, {g:.0f}, {b:.0f})")
+    r2, g2, b2 = mean_rgb(off, (99, 141, 101, 144))
+    check(r2 < 40, f"pedal: OFF LED is unlit ({r2:.0f}, {g2:.0f}, {b2:.0f})")
+
+    # the enclosure (body colour, left of the window) is darkened to 0.31 x when OFF
+    pon = mean_rgb(on, (30, 100, 34, 110))
+    poff = mean_rgb(off, (30, 100, 34, 110))
+    check(all(abs(b_ - a_ * 0.31) <= 2 for a_, b_ in zip(pon, poff)), f"pedal: OFF body = ON x 0.31 ({pon} -> {poff})")
+    check(pon[2] > pon[0], f"pedal: body has the BODY colour's hue ({pon})")
+
+    first = open(os.path.join(tmp, "images", "anagram-block-on.png"), "rb").read()
+    mbi.generate(art, tmp)
+    check(open(os.path.join(tmp, "images", "anagram-block-on.png"), "rb").read() == first, "pedal: deterministic")
+
+    # --- variants and the sprite strip
+    vart = write(tmp, "variant_art.py", VARIANT_ART)
+    written = mbi.generate(vart, tmp)
+    check("anagram-block-sprite.png" in written, "variants: sprite written")
+    sprite = Image.open(os.path.join(tmp, "images", "anagram-block-sprite.png"))
+    fw, fh = (656 - 144) // 4, (536 - 72) // 4
+    check(sprite.size == (fw * 6, fh), f"variants: sprite is 2 x 3 frames of {fw} x {fh} ({sprite.size})")
+    frames = [sprite.crop((i * fw, 0, (i + 1) * fw, fh)) for i in range(6)]
+    on = Image.open(os.path.join(tmp, "images", "anagram-block-on.png"))
+    off = Image.open(os.path.join(tmp, "images", "anagram-block-off.png"))
+    box = (144 // 4, 72 // 4, 656 // 4, 536 // 4)
+    check(frames[1].tobytes() == on.crop(box).tobytes(), "variants: ON frame of STATIC_VARIANT = fixed ON image")
+    check(frames[4].tobytes() == off.crop(box).tobytes(), "variants: OFF frame of STATIC_VARIANT = fixed OFF image")
+    check(len({f.tobytes() for f in frames}) == 6, "variants: every frame differs")
+    check(all(f.getchannel("A").getextrema() == (255, 255) for f in frames), "variants: frames are opaque")
+    check("anagram-block-frames.png" in written, "variants: block background strip written")
+    bg = Image.open(os.path.join(tmp, "images", "anagram-block-frames.png"))
+    check(bg.size == (400, 200), f"variants: background strip is 400 x 200 ({bg.size})")
+    check(bg.crop((0, 0, 200, 200)).tobytes() == on.tobytes() and bg.crop((200, 0, 400, 200)).tobytes() == off.tobytes(),
+          "variants: background strip is the fixed ON image, then the fixed OFF image")
+
+    # the sprite goes away when the art no longer has variants
+    mbi.generate(write(tmp, "variant_art.py", PEDAL), tmp)
+    check(not os.path.exists(os.path.join(tmp, "images", "anagram-block-sprite.png"))
+          and not os.path.exists(os.path.join(tmp, "images", "anagram-block-frames.png")), "variants: stale strips removed")
+
+    # --- an art file rewritten within the same second, at the same size, loads its new content
+    same = write(tmp, "same_art.py", PEDAL.replace('"Pedal"', '"AAAAA"'))
+    st = os.stat(same)
+    first_title = mbi.load_art(same).TITLE
+    write(tmp, "same_art.py", PEDAL.replace('"Pedal"', '"BBBBB"'))
+    os.utime(same, ns=(st.st_atime_ns, st.st_mtime_ns))
+    check(first_title == "AAAAA" and mbi.load_art(same).TITLE == "BBBBB", "an edited art file is never loaded stale")
+
+    # --- a failure part-way leaves the previous images as they were
+    vart2 = write(tmp, "variant_art2.py", VARIANT_ART)
+    out2 = os.path.join(tmp, "p2")
+    mbi.generate(vart2, out2)
+    names = ["anagram-block-on.png", "anagram-block-off.png", "anagram-block-frames.png", "anagram-block-sprite.png",
+             os.path.join("marketplace", "anagram-block-on-800.png")]
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    write(tmp, "variant_art2.py", VARIANT_ART.replace('BODY = (87, 51, 92)', 'BODY = (200, 40, 40)').replace(
+        "    y = 340 + 70 * variant",
+        "    if variant == 2:\n        raise RuntimeError('drawing failed')\n    y = 340 + 70 * variant"))
+    try:
+        mbi.generate(vart2, out2)
+        check(False, "a failing variant stops the tool")
+    except RuntimeError:
+        check(True, "a failing variant stops the tool")
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(before == after, "after a failure every image is unchanged (no new background beside an old sprite)")
+    check(not [f for f in os.listdir(os.path.join(out2, "images")) if f.startswith("tmp")], "no temporary files left")
+
+    # --- the images keep the usual permissions (or the ones they had), not a temporary file's owner-only ones
+    if os.name == "posix":
+        import stat
+        mask = os.umask(0)
+        os.umask(mask)
+        on_path = os.path.join(out2, "images", "anagram-block-on.png")
+        check(stat.S_IMODE(os.stat(on_path).st_mode) == 0o666 & ~mask, "a new image gets the usual permissions")
+        os.chmod(on_path, 0o640)
+        write(tmp, "variant_art2.py", VARIANT_ART)
+        mbi.generate(vart2, out2)
+        check(stat.S_IMODE(os.stat(on_path).st_mode) == 0o640, "a replaced image keeps its permissions")
+
+    # --- a failure while putting the files in place puts back the ones already replaced
+    write(tmp, "variant_art2.py", VARIANT_ART)
+    mbi.generate(vart2, out2)
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    write(tmp, "variant_art2.py", VARIANT_ART.replace('BODY = (87, 51, 92)', 'BODY = (200, 40, 40)'))
+    real_replace = os.replace
+
+    def failing_replace(src, dst):
+        if str(dst).endswith("anagram-block-sprite.png") and not str(src).endswith(".previous"):
+            raise OSError("simulated failure")
+        return real_replace(src, dst)
+
+    os.replace = failing_replace
+    try:
+        mbi.generate(vart2, out2)
+        check(False, "a failure while replacing the sprite stops the tool")
+    except OSError:
+        check(True, "a failure while replacing the sprite stops the tool")
+    finally:
+        os.replace = real_replace
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(before == after, "after a failed replacement every image is back as it was")
+    leftovers = [f for d in ("", "marketplace") for f in os.listdir(os.path.join(out2, "images", d))
+                 if f.startswith("tmp")]
+    check(not leftovers, f"no temporary or set-aside files left ({leftovers})")
+
+    # --- if putting a previous file back fails too, the others are still put back and that one is kept
+    write(tmp, "variant_art2.py", VARIANT_ART)
+    mbi.generate(vart2, out2)
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    write(tmp, "variant_art2.py", VARIANT_ART.replace('BODY = (87, 51, 92)', 'BODY = (200, 40, 40)'))
+
+    def failing_replace_and_restore(src, dst):
+        if str(dst).endswith("anagram-block-sprite.png") and not str(src).endswith(".previous"):
+            raise OSError("simulated failure")
+        if str(dst).endswith("anagram-block-frames.png") and str(src).endswith(".previous"):
+            raise PermissionError(13, "Permission denied")
+        return real_replace(src, dst)
+
+    os.replace = failing_replace_and_restore
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            mbi.generate(vart2, out2)
+        check(False, "a failed replacement with a failed restore stops the tool")
+    except OSError:
+        check(True, "a failed replacement with a failed restore stops the tool")
+    finally:
+        os.replace = real_replace
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    others = [n for n in names if n != "anagram-block-frames.png"]
+    check(all(before[n] == after[n] for n in others), "every other image is put back")
+    kept = [f for f in os.listdir(os.path.join(out2, "images")) if f.endswith(".previous")]
+    check(len(kept) == 1 and open(os.path.join(out2, "images", kept[0]), "rb").read()
+          == before["anagram-block-frames.png"], f"the one that couldn't be put back is kept ({kept})")
+    check("previous version is kept" in err.getvalue(), "it warns where the kept file is")
+    for f in kept:
+        real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
+
+    # --- the same, with a stderr that can't be written to: the warnings don't stop the rollback or hide the error
+    class BrokenStderr:
+        def write(self, _):
+            raise OSError("stderr is gone")
+
+        def flush(self):
+            raise OSError("stderr is gone")
+
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    os.replace = failing_replace_and_restore
+    try:
+        with contextlib.redirect_stderr(BrokenStderr()):
+            mbi.generate(vart2, out2)
+        check(False, "broken stderr: the tool still stops")
+    except OSError as e:
+        check("simulated failure" in str(e), f"broken stderr: the original error comes through ({e})")
+    finally:
+        os.replace = real_replace
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(all(before[n] == after[n] for n in others), "broken stderr: every other image is still put back")
+    kept = [f for f in os.listdir(os.path.join(out2, "images")) if f.endswith(".previous")]
+    check(len(kept) == 1, f"broken stderr: the one that couldn't be put back is still kept ({kept})")
+    for f in kept:
+        real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
+
+    # --- Ctrl-C while putting a file back: the rollback carries on, then passes the interruption on, and nothing
+    #     that wasn't put back is deleted
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+
+    def interrupted_restore(src, dst):
+        if str(dst).endswith("anagram-block-sprite.png") and not str(src).endswith(".previous"):
+            raise OSError("simulated failure")
+        if str(dst).endswith("anagram-block-frames.png") and str(src).endswith(".previous"):
+            raise KeyboardInterrupt
+        return real_replace(src, dst)
+
+    os.replace = interrupted_restore
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            mbi.generate(vart2, out2)
+        check(False, "Ctrl-C in the rollback: the tool stops")
+    except KeyboardInterrupt:
+        check(True, "Ctrl-C in the rollback: the interruption is passed on")
+    except OSError:
+        check(False, "Ctrl-C in the rollback: the interruption is passed on")
+    finally:
+        os.replace = real_replace
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(all(before[n] == after[n] for n in others), "Ctrl-C in the rollback: every other image is still put back")
+    kept = [f for f in os.listdir(os.path.join(out2, "images")) if f.endswith(".previous")]
+    check(len(kept) == 1 and open(os.path.join(out2, "images", kept[0]), "rb").read()
+          == before["anagram-block-frames.png"], f"Ctrl-C in the rollback: that image's previous version is kept ({kept})")
+    for f in kept:
+        real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
+
+    # --- Ctrl-C right after a file is set aside: its previous version is never deleted
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+
+    def interrupt_after_set_aside(src, dst):
+        result = real_replace(src, dst)
+        if str(src).endswith("anagram-block-frames.png") and str(dst).endswith(".previous"):
+            raise KeyboardInterrupt
+        return result
+
+    os.replace = interrupt_after_set_aside
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            mbi.generate(vart2, out2)
+        check(False, "Ctrl-C after a set-aside: the tool stops")
+    except KeyboardInterrupt:
+        check(True, "Ctrl-C after a set-aside: the tool stops")
+    finally:
+        os.replace = real_replace
+    images = os.path.join(out2, "images")
+    frames_now = os.path.join(images, "anagram-block-frames.png")
+    kept = [f for f in os.listdir(images) if f.endswith(".previous")]
+    survived = (os.path.exists(frames_now) and open(frames_now, "rb").read() == before["anagram-block-frames.png"]) or \
+        any(open(os.path.join(images, f), "rb").read() == before["anagram-block-frames.png"] for f in kept)
+    check(survived, "Ctrl-C after a set-aside: the background strip's previous version still exists")
+    for f in kept:
+        real_replace(os.path.join(images, f), frames_now)
+
+    # --- failing to delete a stale strip only warns: the new images are already in place
+    write(tmp, "variant_art2.py", VARIANT_ART)
+    mbi.generate(vart2, out2)
+    write(tmp, "variant_art2.py", PEDAL)
+    real_remove = os.remove
+
+    def failing_remove(path):
+        if str(path).endswith("anagram-block-sprite.png"):
+            raise PermissionError(13, "Permission denied")
+        return real_remove(path)
+
+    os.remove = failing_remove
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            mbi.generate(vart2, out2)
+        check(True, "a stale strip that can't be deleted doesn't fail the run")
+    except OSError:
+        check(False, "a stale strip that can't be deleted doesn't fail the run")
+    finally:
+        os.remove = real_remove
+    check("warning" in err.getvalue() and "anagram-block-sprite.png" in err.getvalue(), "it warns about the strip")
+    check(not os.path.exists(os.path.join(out2, "images", "anagram-block-frames.png")), "the other stale strip goes")
+
+    # --- art files that must be rejected
+    base = 'TITLE = "x"\nBODY = (1, 2, 3)\n'
+    knobs_ok = 'KNOBS = [("A", 0.5)]\n'
+    draw3 = 'def draw(kit, img, on):\n    pass\n'
+    draw4 = 'def draw(kit, img, on, variant):\n    pass\n'
+    rejected(tmp, 'TITLE = "x"\nBODY = (1, 2)\n' + knobs_ok + draw3, "BODY with two values")
+    rejected(tmp, 'TITLE = "x"\nBODY = (1, 2, 300)\n' + knobs_ok + draw3, "BODY value over 255")
+    rejected(tmp, base + draw3, "pedal art without knobs")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\ndef knobs(v):\n    return [("A", 0.5)]\n' + draw4,
+             "both KNOBS and knobs()")
+    rejected(tmp, base + 'KNOBS = [("A", 1.5)]\n' + draw3, "knob position over 1.0")
+    rejected(tmp, base + 'KNOBS = [("A", True)]\n' + draw3, "knob position given as True")
+    rejected(tmp, base + 'KNOBS = [("A", 4, 4)]\n' + draw3, "selector position out of range")
+    rejected(tmp, base + 'KNOBS = [("A", 0, 1)]\n' + draw3, "selector with one position")
+    rejected(tmp, base + 'KNOBS = [("", 0.5)]\n' + draw3, "knob without a label")
+    rejected(tmp, base + 'KNOBS = [("A", 0.5)] * 5\n' + draw3, "five knobs")
+    rejected(tmp, base + knobs_ok + draw4, "draw() with a variant but no VARIANTS")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\n' + draw3, "VARIANTS with a three-argument draw()")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a"]\n' + draw4, "only one variant")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\nSTATIC_VARIANT = 2\n' + draw4, "STATIC_VARIANT out of range")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\nSPRITE_BOX = (144, 72, 655, 536)\n' + draw4,
+             "SPRITE_BOX not in multiples of 4")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\nSPRITE_BOX = (96, 72, 656, 536)\n' + draw4,
+             "SPRITE_BOX outside the block")
+    rejected(tmp, base + knobs_ok + 'SPRITE_BOX = (144, 72, 656, 536)\n' + draw3, "SPRITE_BOX without VARIANTS")
+    rejected(tmp, base + 'def knobs(v):\n    return [("A", 0.5)]\n' + draw3, "knobs() without VARIANTS")
+    rejected(tmp, base + 'VARIANTS = ["a", "b"]\ndef knobs(v):\n    return [("A", v, 1)]\n' + draw4,
+             "knobs() giving a bad knob for one variant")
+    rejected(tmp, 'TITLE = "x"\nCAPTION = "y"\nKNOBS = [("A", 0.5)]\n' + draw3, "KNOBS on the legacy frame")
 
 print(f"block image tests: {checks} checks, {failures} failed")
 sys.exit(1 if failures else 0)

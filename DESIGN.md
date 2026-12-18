@@ -104,14 +104,26 @@ Generated, never hand-drawn: `python3 common/tools/make_block_images.py` draws t
 `tools/block_art.py` for its picture. The frame follows Darkglass's `BLOCK-IMAGES.md` (geometry, drop shadow, OFF
 darkening by 69 %).
 
+**The pedal frame** (Rule since common 0.3.0, chosen by Anthony on 18 December 2026): each block looks like a clean,
+refined guitar pedal, in the spirit of the Darkglass, Dirty Boys Audio and Box of Rules blocks on the Marketplace.
+Every block has the same enclosure, knobs, window, LED and type; only the body colour, the knobs and the picture in
+the window change from block to block.
+
 | Element | Standard |
 |---|---|
-| Panel | `#1E2025` (30, 32, 37), border `#3E424A` (62, 66, 74), 4 px at 800 |
-| Title | Block name in **Barlow SemiBold** 104 px at 800, `#ECEEF2` (236, 238, 242), centred near the top |
-| Caption | What it does in two or three words, **Barlow Medium** 40 px, upper case, letter-spaced 6, `#969CA8` (150, 156, 168), near the bottom |
-| Line work | Main lines `#BEC4CE` (190, 196, 206); secondary `#787E8A` (120, 126, 138) |
+| Enclosure | The block's own **body colour** (`BODY`), with a top-to-bottom shade, a soft sheen from the top left, brushed-metal lines, a bevelled edge and four corner screws. A colour that no other ABassonic block uses: Defretter deep teal (33, 77, 92), Monofy plum (87, 51, 92) |
+| Knobs | 1 to 4 (3 is the norm), along the top: black knurled skirt, aluminium cap, white pointer, scale dots. A list parameter is a **selector** with a tick for each position. They show the parameters the block is known by, at their **default** settings, labelled in upper case, **Barlow SemiBold** 26 px at 800, letter-spaced 3, `#E1E4EB` (225, 228, 235). Defretter: SENS, DEPTH, MIX; Monofy: MODE, WIDTH, LEVEL |
+| Window | A recessed panel in a darker shade of the body colour, holding the block's picture |
+| Picture | One simple motif in the window that explains the block at a glance (Defretter: frets fading into a fretless board, with the "mwah" wave; Monofy: the current Mode's routing from the L/R inputs to the L/R outputs). Line work, no photos, no text other than single letters (L, R). Main lines `#BEC4CE` (190, 196, 206); secondary `#787E8A` (120, 126, 138) |
 | Display | The part of the picture that shows the effect "working": **amber `#FFB02E` (255, 176, 46) with a soft glow when ON**, grey `#707278` (112, 114, 120) when OFF. Draw it with `kit.display_line()` |
-| Picture | One simple motif that explains the block at a glance (Defretter: frets fading into a fretless board; Monofy: L and R merging into one). Flat, no gradients, no photos, no text other than single letters (L, R) |
+| LED | Amber, under the window: lit when ON, unlit when OFF |
+| Name | The block name, **Barlow SemiBold** 96 px at 800, `#ECEEF2` (236, 238, 242), centred under the LED, engraved |
+| Vendor | `ABASSONIC`, **Barlow Medium** 26 px, letter-spaced 9, `#969CA8` (150, 156, 168), under the name |
+| Variants | A picture can follow a setting (Monofy's Mode): one variant per value (`VARIANTS`), the fixed images use the variant that best stands for the block (`STATIC_VARIANT`; Monofy: Mono Sum). Showing the variants on the device needs Darkglass's block-image styling, which so far drives pictures from meters (output ports) only; see the Open decisions |
+
+**The legacy frame** (common 0.1 and 0.2): a flat dark panel (`#1E2025`, border `#3E424A`), the name at the top in
+Barlow SemiBold 104 px and a caption at the bottom. Still drawn for an art file without `BODY`, so a block's images
+don't change until it moves to the pedal frame; no new block uses it.
 
 ## 4. Desktop UI (VST3/CLAP testing only)
 
@@ -150,8 +162,15 @@ window scaling 75–200 %.
   `templates/RELEASING.md`.
 - Every change goes through a pull request reviewed by CodeRabbit, merged with a merge commit. Nothing is pushed
   straight to `main`.
+- Australian English in documentation, code comments and user-facing text (colour, behaviour, licence, centre,
+  -ise). Code identifiers, APIs, file names, proper names and quoted text keep their own spelling.
 
 ## Open decisions
+
+- **A block image that follows a setting** (Monofy's Mode): Darkglass's `STYLING.md` (KosmOS 1.14) can only drive a
+  picture on the block image from a meter (an output port) so far, not from a setting. Being tried on Monofy with an
+  output port that mirrors Mode, to be confirmed on a device. Asking Darkglass whether settings will be
+  supported.
 
 - **Custom settings-screen styling** (`dg-custom-styling`): whether to give our blocks a branded settings background
   and controls, or keep the Anagram's standard look.

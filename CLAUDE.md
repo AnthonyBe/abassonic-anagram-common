@@ -14,3 +14,7 @@
 - Before releasing, check every block still builds the same: the TTL patches give the same TTL, and
   `make_block_images.py` gives pixel-identical images, unless the change is meant to alter them.
 - `DESIGN.md` is the brand guide. Changing a rule there is a decision for Anthony, not a tidy-up.
+- **Australian English** in all documentation, code comments and user-facing text (colour, behaviour, licence as the
+  noun, centre, -ise endings, analyse, labelled, artefact, grey). Names that aren't ours stay as they are: code
+  identifiers and APIs (DPF's `Color`, `doap:license`), file names (`license.ttl`, `LICENSE`), proper names (SIL Open
+  Font License) and quoted text.
