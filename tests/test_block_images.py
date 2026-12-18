@@ -146,8 +146,13 @@ def write(folder, name, text):
     return path
 
 
+_rejects = 0
+
+
 def rejected(folder, text, why):
-    path = write(folder, "reject_art.py", text)
+    global _rejects
+    _rejects += 1
+    path = write(folder, f"reject_art_{_rejects}.py", text)  # a file of its own for each case
     try:
         mbi.load_art(path)
         check(False, why)
@@ -215,6 +220,33 @@ with tempfile.TemporaryDirectory() as tmp:
     mbi.generate(write(tmp, "variant_art.py", PEDAL), tmp)
     check(not os.path.exists(os.path.join(tmp, "images", "anagram-block-sprite.png"))
           and not os.path.exists(os.path.join(tmp, "images", "anagram-block-frames.png")), "variants: stale strips removed")
+
+    # --- an art file rewritten within the same second, at the same size, loads its new content
+    same = write(tmp, "same_art.py", PEDAL.replace('"Pedal"', '"AAAAA"'))
+    st = os.stat(same)
+    first_title = mbi.load_art(same).TITLE
+    write(tmp, "same_art.py", PEDAL.replace('"Pedal"', '"BBBBB"'))
+    os.utime(same, ns=(st.st_atime_ns, st.st_mtime_ns))
+    check(first_title == "AAAAA" and mbi.load_art(same).TITLE == "BBBBB", "an edited art file is never loaded stale")
+
+    # --- a failure part-way leaves the previous images as they were
+    vart2 = write(tmp, "variant_art2.py", VARIANT_ART)
+    out2 = os.path.join(tmp, "p2")
+    mbi.generate(vart2, out2)
+    names = ["anagram-block-on.png", "anagram-block-off.png", "anagram-block-frames.png", "anagram-block-sprite.png",
+             os.path.join("marketplace", "anagram-block-on-800.png")]
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    write(tmp, "variant_art2.py", VARIANT_ART.replace('BODY = (87, 51, 92)', 'BODY = (200, 40, 40)').replace(
+        "    y = 340 + 70 * variant",
+        "    if variant == 2:\n        raise RuntimeError('drawing failed')\n    y = 340 + 70 * variant"))
+    try:
+        mbi.generate(vart2, out2)
+        check(False, "a failing variant stops the tool")
+    except RuntimeError:
+        check(True, "a failing variant stops the tool")
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(before == after, "after a failure every image is unchanged (no new background beside an old sprite)")
+    check(not [f for f in os.listdir(os.path.join(out2, "images")) if f.startswith("tmp")], "no temporary files left")
 
     # --- art files that must be rejected
     base = 'TITLE = "x"\nBODY = (1, 2, 3)\n'

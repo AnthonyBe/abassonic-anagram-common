@@ -71,12 +71,13 @@ SPDX-License-Identifier: ISC
 """
 
 import argparse
-import importlib.util
 import inspect
 import math
 import os
 import random
 import sys
+import tempfile
+import types
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
@@ -556,11 +557,16 @@ def _check_knobs(path, knobs, where):
 
 
 def load_art(path):
-    spec = importlib.util.spec_from_file_location("block_art", path)
-    if spec is None:
-        raise SystemExit("can't load " + path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    # Compiled from the source every time, never from Python's bytecode cache: the cache is keyed on the file's
+    # modification time (whole seconds) and size, so an art file edited twice within a second could load stale.
+    try:
+        with open(path, "rb") as f:
+            source = f.read()
+    except OSError as e:
+        raise SystemExit(f"can't load {path}: {e.strerror}")
+    mod = types.ModuleType("block_art")
+    mod.__file__ = os.path.abspath(path)
+    exec(compile(source, path, "exec"), mod.__dict__)
     validate_art(mod, path)
     return mod
 
@@ -617,7 +623,28 @@ def validate_art(mod, path):
         _check_knobs(path, mod.KNOBS, "KNOBS")
 
 
+def _save_all(files):
+    """Writes {path: image} so that either every file is replaced or none is: each image goes to a temporary file
+    next to its target first, and the targets are only replaced once all of them have been written."""
+    temps = []
+    try:
+        for path, img in files.items():
+            fd, tmp = tempfile.mkstemp(suffix=".png", dir=os.path.dirname(path))
+            os.close(fd)
+            temps.append((tmp, path))
+            img.save(tmp, format="PNG")
+        for tmp, path in temps:
+            os.replace(tmp, path)
+        temps = []
+    finally:
+        for tmp, _ in temps:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+
+
 def generate(art_path, project):
+    """Draws and checks every image first, then writes them all together, so a failure leaves the previous images
+    as they were (in particular the background and sprite strips, which must match each other)."""
     kit = Kit()
     art = load_art(art_path)
     out = os.path.join(project, "images")
@@ -628,35 +655,42 @@ def generate(art_path, project):
     off800 = kit.render(art, False, static)
     for img in (on800, off800):
         kit.check_opaque(img)
-    on800.save(os.path.join(out, "marketplace", "anagram-block-on-800.png"))
-    on800.resize((200, 200), Image.BOX).save(os.path.join(out, "anagram-block-on.png"))
-    off800.resize((200, 200), Image.BOX).save(os.path.join(out, "anagram-block-off.png"))
-    written = ["marketplace/anagram-block-on-800.png", "anagram-block-on.png", "anagram-block-off.png"]
+    on200, off200 = on800.resize((200, 200), Image.BOX), off800.resize((200, 200), Image.BOX)
+    files = {
+        os.path.join(out, "marketplace", "anagram-block-on-800.png"): on800,
+        os.path.join(out, "anagram-block-on.png"): on200,
+        os.path.join(out, "anagram-block-off.png"): off200,
+    }
 
     sprite_path = os.path.join(out, "anagram-block-sprite.png")
     frames_path = os.path.join(out, "anagram-block-frames.png")
-    if has_variants(art) and hasattr(art, "SPRITE_BOX"):
+    with_strips = has_variants(art) and hasattr(art, "SPRITE_BOX")
+    if with_strips:
         frames = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
-        frames.paste(on800.resize((200, 200), Image.BOX), (0, 0))
-        frames.paste(off800.resize((200, 200), Image.BOX), (200, 0))
-        frames.save(frames_path)
-        written.append("anagram-block-frames.png")
+        frames.paste(on200, (0, 0))
+        frames.paste(off200, (200, 0))
         box = tuple(c // 4 for c in art.SPRITE_BOX)
         fw, fh = box[2] - box[0], box[3] - box[1]
         n = len(art.VARIANTS)
         sprite = Image.new("RGBA", (fw * 2 * n, fh), (0, 0, 0, 0))
         for state, on in enumerate((True, False)):
             for i in range(n):
-                frame = (on800 if on else off800) if i == static else kit.render(art, on, i)
-                kit.check_opaque(frame)
-                sprite.paste(frame.resize((200, 200), Image.BOX).crop(box), ((state * n + i) * fw, 0))
-        sprite.save(sprite_path)
-        written.append("anagram-block-sprite.png")
-    else:
+                if i == static:
+                    small = on200 if on else off200
+                else:
+                    frame = kit.render(art, on, i)
+                    kit.check_opaque(frame)
+                    small = frame.resize((200, 200), Image.BOX)
+                sprite.paste(small.crop(box), ((state * n + i) * fw, 0))
+        files[frames_path] = frames
+        files[sprite_path] = sprite
+
+    _save_all(files)
+    if not with_strips:
         for path in (sprite_path, frames_path):
             if os.path.exists(path):
                 os.remove(path)  # left over from a version of the art that had variants
-    return written
+    return [os.path.relpath(p, out).replace(os.sep, "/") for p in files]
 
 
 def main(argv=None):

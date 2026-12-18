@@ -3,7 +3,7 @@
 Shared build scripts, tools, fonts and design rules for **ABassonic**'s Darkglass Anagram blocks:
 [Defretter](https://github.com/AnthonyBe/anagram-defretter) and [Monofy](https://github.com/AnthonyBe/anagram-monofy).
 
-Current version: **0.2.0** (see [CHANGELOG.md](CHANGELOG.md))
+Current version: **0.3.0** (see [CHANGELOG.md](CHANGELOG.md))
 
 | Path | What it is |
 |---|---|
