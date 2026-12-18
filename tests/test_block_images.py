@@ -7,6 +7,8 @@ Needs Pillow. Exit code 0 when everything passes.
 SPDX-License-Identifier: ISC
 """
 
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -286,9 +288,40 @@ with tempfile.TemporaryDirectory() as tmp:
                  if f.startswith("tmp")]
     check(not leftovers, f"no temporary or set-aside files left ({leftovers})")
 
+    # --- if putting a previous file back fails too, the others are still put back and that one is kept
+    write(tmp, "variant_art2.py", VARIANT_ART)
+    mbi.generate(vart2, out2)
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    write(tmp, "variant_art2.py", VARIANT_ART.replace('BODY = (87, 51, 92)', 'BODY = (200, 40, 40)'))
+
+    def failing_replace_and_restore(src, dst):
+        if str(dst).endswith("anagram-block-sprite.png") and not str(src).endswith(".previous"):
+            raise OSError("simulated failure")
+        if str(dst).endswith("anagram-block-frames.png") and str(src).endswith(".previous"):
+            raise PermissionError(13, "Permission denied")
+        return real_replace(src, dst)
+
+    os.replace = failing_replace_and_restore
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            mbi.generate(vart2, out2)
+        check(False, "a failed replacement with a failed restore stops the tool")
+    except OSError:
+        check(True, "a failed replacement with a failed restore stops the tool")
+    finally:
+        os.replace = real_replace
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    others = [n for n in names if n != "anagram-block-frames.png"]
+    check(all(before[n] == after[n] for n in others), "every other image is put back")
+    kept = [f for f in os.listdir(os.path.join(out2, "images")) if f.endswith(".previous")]
+    check(len(kept) == 1 and open(os.path.join(out2, "images", kept[0]), "rb").read()
+          == before["anagram-block-frames.png"], f"the one that couldn't be put back is kept ({kept})")
+    check("previous version is kept" in err.getvalue(), "it warns where the kept file is")
+    for f in kept:
+        real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
+
     # --- failing to delete a stale strip only warns: the new images are already in place
-    import contextlib
-    import io
     write(tmp, "variant_art2.py", VARIANT_ART)
     mbi.generate(vart2, out2)
     write(tmp, "variant_art2.py", PEDAL)

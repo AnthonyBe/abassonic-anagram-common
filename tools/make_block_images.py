@@ -629,12 +629,14 @@ def _save_all(files):
 
     Each image is written to a temporary file next to its target first, with the target's current permissions (or
     the usual ones for a new file, rather than the owner-only ones of a temporary file). Only then are the targets
-    replaced, each one's previous file kept aside until all are in place. If anything fails, the files already
-    replaced are put back as they were, and no temporary file is left behind."""
+    replaced, each one's previous file kept aside (<temporary file>.previous) until all are in place. If anything
+    fails, every file already replaced is put back as it was; a previous file that can't be put back is never
+    deleted, and a warning says where it is. No other temporary file is left behind."""
     mask = os.umask(0)
     os.umask(mask)
     staged = []    # (temporary file, target)
     done = []      # (target, its previous file moved aside, or None if it is new)
+    keep = set()   # previous files that couldn't be put back: never deleted
     try:
         for path, img in files.items():
             fd, tmp = tempfile.mkstemp(suffix=".png", dir=os.path.dirname(path))
@@ -652,20 +654,36 @@ def _save_all(files):
                 done.append((path, previous))
                 os.replace(tmp, path)
         except BaseException:
+            # put back every file already replaced, carrying on past any that fails
             for path, previous in reversed(done):
-                if previous is not None:
-                    os.replace(previous, path)
-                elif os.path.exists(path):
-                    os.remove(path)
+                try:
+                    if previous is not None:
+                        if os.path.exists(previous):
+                            os.replace(previous, path)
+                    elif os.path.exists(path):
+                        os.remove(path)
+                except OSError as e:
+                    if previous is not None:
+                        keep.add(previous)
+                        print(f"warning: couldn't put back {path} ({e.strerror}); its previous version is kept as "
+                              f"{previous}", file=sys.stderr)
+                    else:
+                        print(f"warning: couldn't remove the new {path} ({e.strerror})", file=sys.stderr)
             raise
         for _, previous in done:
             if previous is not None:
-                os.remove(previous)
+                try:
+                    os.remove(previous)
+                except OSError as e:
+                    print(f"warning: couldn't delete {previous} ({e.strerror})", file=sys.stderr)
     finally:
         for tmp, _ in staged:
             for leftover in (tmp, tmp + ".previous"):
-                if os.path.exists(leftover):
-                    os.remove(leftover)
+                if leftover not in keep and os.path.exists(leftover):
+                    try:
+                        os.remove(leftover)
+                    except OSError:
+                        pass
 
 
 def generate(art_path, project):

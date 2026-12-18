@@ -21,7 +21,8 @@ Rules blocks on the Anagram Marketplace.
 - The tool draws and checks every image first and only then writes them, all together (each to a temporary file,
   then put in place), so a failure part-way leaves the previous images as they were. This matters most for the
   background and sprite strips, which must match each other. If putting one file in place fails, the ones already
-  replaced are put back. The images keep their permissions (new ones get the usual ones), and failing to delete a
+  replaced are put back; one that can't be put back keeps its previous version beside it (`.previous`), with a
+  warning saying where. The images keep their permissions (new ones get the usual ones), and failing to delete a
   strip left over from art that no longer has variants only warns (from CodeRabbit's reviews).
 - The art file is compiled from its source every time, never from Python's bytecode cache, which could load a
   stale version of a file edited twice within a second (from CodeRabbit's review).
