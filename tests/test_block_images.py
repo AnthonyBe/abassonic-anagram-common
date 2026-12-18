@@ -107,5 +107,138 @@ def draw(kit, img, on):
     except SystemExit:
         check(True, "a transparent pixel inside the face is caught")
 
+
+# --- pedal frame -------------------------------------------------------------------------------------------------
+
+PEDAL = '''
+TITLE = "Pedal"
+BODY = (33, 77, 92)
+KNOBS = [("ONE", 0.0), ("TWO", 0.5), ("SEL", 2, 4)]
+
+def draw(kit, img, on):
+    s = kit.s
+    x0, y0, x1, y1 = kit.WINDOW
+    kit.display_line(img, [(s(x0 + 40), s(420)), (s(x1 - 40), s(420))], 14, on)
+'''
+
+VARIANT_ART = '''
+TITLE = "Variants"
+BODY = (87, 51, 92)
+VARIANTS = ["a", "b", "c"]
+STATIC_VARIANT = 1
+SPRITE_BOX = (144, 72, 656, 536)
+
+def knobs(variant):
+    return [("SEL", variant, 3), ("LVL", 0.5)]
+
+def draw(kit, img, on, variant):
+    s = kit.s
+    x0, y0, x1, y1 = kit.WINDOW
+    y = 340 + 70 * variant
+    kit.display_line(img, [(s(x0 + 40), s(y)), (s(x1 - 40), s(y))], 14, on)
+'''
+
+
+def write(folder, name, text):
+    path = os.path.join(folder, name)
+    with open(path, "w") as f:
+        f.write(text)
+    return path
+
+
+def rejected(folder, text, why):
+    path = write(folder, "reject_art.py", text)
+    try:
+        mbi.load_art(path)
+        check(False, why)
+    except SystemExit:
+        check(True, why)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    art = write(tmp, "block_art.py", PEDAL)
+    written = mbi.generate(art, tmp)
+    check(len(written) == 3, "pedal: three files written")
+    on = Image.open(os.path.join(tmp, "images", "anagram-block-on.png"))
+    off = Image.open(os.path.join(tmp, "images", "anagram-block-off.png"))
+    big = Image.open(os.path.join(tmp, "images", "marketplace", "anagram-block-on-800.png"))
+    check(on.size == (200, 200) and off.size == (200, 200) and big.size == (800, 800), "pedal: image sizes")
+    check(on.getpixel((0, 0))[3] == 0 and on.getpixel((100, 100))[3] == 255, "pedal: transparent corner, opaque face")
+    kit = mbi.Kit()
+    kit.check_opaque(big)
+    check(True, "pedal: face has no see-through pixels")
+
+    # display line at 420 of 800 -> 105 of 200: amber when ON, grey when OFF
+    r, g, b = mean_rgb(on, (70, 104, 130, 106))
+    check(r > 200 and g > 130 and b < 120, f"pedal: ON display is amber ({r:.0f}, {g:.0f}, {b:.0f})")
+    r2, g2, b2 = mean_rgb(off, (70, 104, 130, 106))
+    check(abs(r2 - b2) < 15 and r2 < 60, f"pedal: OFF display is dark grey ({r2:.0f}, {g2:.0f}, {b2:.0f})")
+
+    # the LED (400, 570 at 800 -> 100, 142.5): lit amber when ON, unlit when OFF
+    r, g, b = mean_rgb(on, (99, 141, 101, 144))
+    check(r > 220 and g > 160 and b < 170, f"pedal: ON LED is lit ({r:.0f}, {g:.0f}, {b:.0f})")
+    r2, g2, b2 = mean_rgb(off, (99, 141, 101, 144))
+    check(r2 < 40, f"pedal: OFF LED is unlit ({r2:.0f}, {g2:.0f}, {b2:.0f})")
+
+    # the enclosure (body colour, left of the window) is darkened to 0.31 x when OFF
+    pon = mean_rgb(on, (30, 100, 34, 110))
+    poff = mean_rgb(off, (30, 100, 34, 110))
+    check(all(abs(b_ - a_ * 0.31) <= 2 for a_, b_ in zip(pon, poff)), f"pedal: OFF body = ON x 0.31 ({pon} -> {poff})")
+    check(pon[2] > pon[0], f"pedal: body has the BODY colour's hue ({pon})")
+
+    first = open(os.path.join(tmp, "images", "anagram-block-on.png"), "rb").read()
+    mbi.generate(art, tmp)
+    check(open(os.path.join(tmp, "images", "anagram-block-on.png"), "rb").read() == first, "pedal: deterministic")
+
+    # --- variants and the sprite strip
+    vart = write(tmp, "variant_art.py", VARIANT_ART)
+    written = mbi.generate(vart, tmp)
+    check("anagram-block-sprite.png" in written, "variants: sprite written")
+    sprite = Image.open(os.path.join(tmp, "images", "anagram-block-sprite.png"))
+    fw, fh = (656 - 144) // 4, (536 - 72) // 4
+    check(sprite.size == (fw * 6, fh), f"variants: sprite is 2 x 3 frames of {fw} x {fh} ({sprite.size})")
+    frames = [sprite.crop((i * fw, 0, (i + 1) * fw, fh)) for i in range(6)]
+    on = Image.open(os.path.join(tmp, "images", "anagram-block-on.png"))
+    off = Image.open(os.path.join(tmp, "images", "anagram-block-off.png"))
+    box = (144 // 4, 72 // 4, 656 // 4, 536 // 4)
+    check(frames[1].tobytes() == on.crop(box).tobytes(), "variants: ON frame of STATIC_VARIANT = fixed ON image")
+    check(frames[4].tobytes() == off.crop(box).tobytes(), "variants: OFF frame of STATIC_VARIANT = fixed OFF image")
+    check(len({f.tobytes() for f in frames}) == 6, "variants: every frame differs")
+    check(all(f.getchannel("A").getextrema() == (255, 255) for f in frames), "variants: frames are opaque")
+
+    # the sprite goes away when the art no longer has variants
+    mbi.generate(write(tmp, "variant_art.py", PEDAL), tmp)
+    check(not os.path.exists(os.path.join(tmp, "images", "anagram-block-sprite.png")), "variants: stale sprite removed")
+
+    # --- art files that must be rejected
+    base = 'TITLE = "x"\nBODY = (1, 2, 3)\n'
+    knobs_ok = 'KNOBS = [("A", 0.5)]\n'
+    draw3 = 'def draw(kit, img, on):\n    pass\n'
+    draw4 = 'def draw(kit, img, on, variant):\n    pass\n'
+    rejected(tmp, 'TITLE = "x"\nBODY = (1, 2)\n' + knobs_ok + draw3, "BODY with two values")
+    rejected(tmp, 'TITLE = "x"\nBODY = (1, 2, 300)\n' + knobs_ok + draw3, "BODY value over 255")
+    rejected(tmp, base + draw3, "pedal art without knobs")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\ndef knobs(v):\n    return [("A", 0.5)]\n' + draw4,
+             "both KNOBS and knobs()")
+    rejected(tmp, base + 'KNOBS = [("A", 1.5)]\n' + draw3, "knob position over 1.0")
+    rejected(tmp, base + 'KNOBS = [("A", True)]\n' + draw3, "knob position given as True")
+    rejected(tmp, base + 'KNOBS = [("A", 4, 4)]\n' + draw3, "selector position out of range")
+    rejected(tmp, base + 'KNOBS = [("A", 0, 1)]\n' + draw3, "selector with one position")
+    rejected(tmp, base + 'KNOBS = [("", 0.5)]\n' + draw3, "knob without a label")
+    rejected(tmp, base + 'KNOBS = [("A", 0.5)] * 5\n' + draw3, "five knobs")
+    rejected(tmp, base + knobs_ok + draw4, "draw() with a variant but no VARIANTS")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\n' + draw3, "VARIANTS with a three-argument draw()")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a"]\n' + draw4, "only one variant")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\nSTATIC_VARIANT = 2\n' + draw4, "STATIC_VARIANT out of range")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\nSPRITE_BOX = (144, 72, 655, 536)\n' + draw4,
+             "SPRITE_BOX not in multiples of 4")
+    rejected(tmp, base + knobs_ok + 'VARIANTS = ["a", "b"]\nSPRITE_BOX = (96, 72, 656, 536)\n' + draw4,
+             "SPRITE_BOX outside the block")
+    rejected(tmp, base + knobs_ok + 'SPRITE_BOX = (144, 72, 656, 536)\n' + draw3, "SPRITE_BOX without VARIANTS")
+    rejected(tmp, base + 'def knobs(v):\n    return [("A", 0.5)]\n' + draw3, "knobs() without VARIANTS")
+    rejected(tmp, base + 'VARIANTS = ["a", "b"]\ndef knobs(v):\n    return [("A", v, 1)]\n' + draw4,
+             "knobs() giving a bad knob for one variant")
+    rejected(tmp, 'TITLE = "x"\nCAPTION = "y"\nKNOBS = [("A", 0.5)]\n' + draw3, "KNOBS on the legacy frame")
+
 print(f"block image tests: {checks} checks, {failures} failed")
 sys.exit(1 if failures else 0)

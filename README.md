@@ -14,7 +14,7 @@ Current version: **0.2.0** (see [CHANGELOG.md](CHANGELOG.md))
 | `cmake/EmbedFile.cmake` | Embeds a file (a font) into a C++ header |
 | `cmake/InstrumentArg.cmake` | Checks the optional `INSTRUMENT` (bass or guitar) of `abassonic_anagram_lv2_extras()` |
 | `cmake/toolchains/mingw-w64-x86_64.cmake` | Cross-builds the Windows VST3 on Linux |
-| `tools/make_block_images.py` | Draws a block's 200×200 ON/OFF images and 800×800 Marketplace image |
+| `tools/make_block_images.py` | Draws a block's 200×200 ON/OFF images and 800×800 Marketplace image (pedal frame), and the frame strip of a picture that follows a setting |
 | `tools/validate-lv2.sh` | Runs Darkglass's `lv2-anagram-validate` with all the extensions it needs |
 | `fonts/` | Barlow Medium and SemiBold (SIL Open Font License, `OFL-Barlow.txt`) |
 | `templates/` | `RELEASING.md` and `CLAUDE.md` for a new block |
@@ -65,8 +65,10 @@ Block images, from the block's root:
 python3 common/tools/make_block_images.py          # reads tools/block_art.py, writes images/
 ```
 
-`tools/block_art.py` defines `TITLE`, `CAPTION` and `draw(kit, img, on)`; see the docstring at the top of
-`make_block_images.py` and the blocks' own `block_art.py` for examples.
+`tools/block_art.py` defines `TITLE`, the body colour `BODY`, the `KNOBS` and `draw(kit, img, on)` for the picture in
+the window (the pedal frame, see `DESIGN.md`); optionally `VARIANTS` for a picture that follows a setting. Art files
+without `BODY` still get the legacy frame. See the docstring at the top of `make_block_images.py` and the blocks' own
+`block_art.py` for examples.
 
 Validator (Linux or the Anagram container; needs `python3-lilv`, `lv2-dev` and `sordi`). It always fetches the latest
 Darkglass validator and extensions, and says which version it ran:
@@ -94,7 +96,7 @@ cmake -S . -B build && cmake --build build && (cd build && ctest)
 ```
 
 Runs `tests/test_ttl_patch.cmake` (the post-build patches on a sample TTL, including list ports and the cases that
-must fail the build) and `tests/test_block_images.py` (sizes, transparency, ON/OFF colours, the OFF darkening).
+must fail the build) and `tests/test_block_images.py` (sizes, transparency, ON/OFF colours, the OFF darkening, the LED, variants and their frame strip, art files that must be rejected).
 
 ## Licence
 
