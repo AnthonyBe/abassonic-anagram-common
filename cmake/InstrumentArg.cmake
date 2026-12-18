@@ -2,7 +2,8 @@
 #   Checks the INSTRUMENT option of abassonic_anagram_lv2_extras() and sets <out_var> to the argument to pass on to
 #   AddAnagramMetadata.cmake ("-DINSTRUMENT=bass" or "-DINSTRUMENT=guitar"), or to nothing when INSTRUMENT is left out
 #   (all instruments). Fails on anything else: another value, CMake's false-like values (OFF, FALSE, 0, ...), or the
-#   keyword with no value. It looks at the raw arguments, so it behaves the same on every CMake version the blocks
+#   keyword with no value, or INSTRUMENT given more than once (Darkglass allows one instrument; cmake_parse_arguments
+#   would silently keep the last). It looks at the raw arguments, so it behaves the same on every CMake version the blocks
 #   support (3.14 has no cmake_parse_arguments KEYWORDS_MISSING_VALUES, and before 3.31 an empty value leaves the
 #   parsed variable undefined).
 #
@@ -16,6 +17,15 @@ function(abassonic_instrument_arg OUT)
   if(_kw EQUAL -1)
     set(${OUT} "" PARENT_SCOPE)
     return()
+  endif()
+  set(_count 0)
+  foreach(_a IN LISTS _args)
+    if(_a STREQUAL "INSTRUMENT")
+      math(EXPR _count "${_count} + 1")
+    endif()
+  endforeach()
+  if(_count GREATER 1)
+    message(FATAL_ERROR "abassonic_anagram_lv2_extras: INSTRUMENT given ${_count} times; give it once (bass or guitar)")
   endif()
   math(EXPR _val_idx "${_kw} + 1")
   list(LENGTH _args _n)

@@ -14,8 +14,8 @@ The instrument becomes optional, following Darkglass's `CATEGORIES.md` of 17 Dec
   otherwise be mistaken for "no instrument" (from CodeRabbit's review). Only leaving `INSTRUMENT` out means all
   instruments. Blocks that pass `INSTRUMENT bass` build exactly as before.
 - New `cmake/InstrumentArg.cmake`: the build function's `INSTRUMENT` check, kept separate so it can be tested. It reads
-  the raw arguments, so `INSTRUMENT` with no value fails on CMake 3.14 too, which has no `KEYWORDS_MISSING_VALUES`
-  (from CodeRabbit's review).
+  the raw arguments, so `INSTRUMENT` with no value fails on CMake 3.14 too, which has no `KEYWORDS_MISSING_VALUES`,
+  and `INSTRUMENT` given twice fails instead of one of the values being picked silently (from CodeRabbit's reviews).
 - `DESIGN.md`: `dg:bass` for blocks made for bass (Defretter); no instrument for blocks just as useful on any
   instrument (Monofy).
 
@@ -28,8 +28,9 @@ The instrument becomes optional, following Darkglass's `CATEGORIES.md` of 17 Dec
   already patched file, and `drums`, `Bass`, `OFF`, `FALSE`, `0`, `NOTFOUND` and an empty value failing without
   touching the file. The build function's own check was tested by configuring Monofy with `INSTRUMENT OFF`, `0`,
   `drums`, a missing value (all fail with a message), `guitar` and no instrument (both configure).
-- New `tests/test_instrument_arg.cmake` (12 checks), also run by the blocks' ctest: bass, guitar, left out; `OFF`,
-  `FALSE`, `0`, `NOTFOUND`, `drums`, `Bass`, no value, an empty value and a keyword in place of the value all fail.
+- New `tests/test_instrument_arg.cmake` (14 checks), also run by the blocks' ctest: bass, guitar, left out; `OFF`,
+  `FALSE`, `0`, `NOTFOUND`, `drums`, `Bass`, no value, an empty value, a keyword in place of the value and a repeated
+  `INSTRUMENT` all fail. Its scratch files go in a temporary folder that is removed afterwards.
   Both test files also pass under CMake 3.14.4, the oldest version the blocks support.
 
 ## 0.1.3 - 2026-12-17

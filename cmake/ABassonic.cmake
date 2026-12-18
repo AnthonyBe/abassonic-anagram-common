@@ -106,5 +106,6 @@ function(abassonic_add_common_tests)
                    -P "${ABASSONIC_COMMON_DIR}/tests/test_ttl_patch.cmake")
   add_test(NAME abassonic_instrument_arg
            COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${ABASSONIC_COMMON_DIR}
+                   -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/abassonic_instrument_arg_test
                    -P "${ABASSONIC_COMMON_DIR}/tests/test_instrument_arg.cmake")
 endfunction()
