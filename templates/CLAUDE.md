@@ -17,3 +17,7 @@
 - The Anagram LV2 build never includes a plugin UI.
 - Anthony works on Windows 11 in `E:\dev\anagram-<block>` and builds for the Anagram in the
   `darkglass-anagram` Docker container, where the project is mounted at `/root/source`.
+- **Australian English** in all documentation, code comments and user-facing text (colour, behaviour, licence as the
+  noun, centre, -ise endings, analyse, labelled, artefact, grey). Names that aren't ours stay as they are: code
+  identifiers and APIs (DPF's `Color`, `doap:license`), file names (`license.ttl`, `LICENSE`), proper names (SIL Open
+  Font License) and quoted text.

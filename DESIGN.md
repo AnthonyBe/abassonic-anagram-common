@@ -162,6 +162,8 @@ window scaling 75–200 %.
   `templates/RELEASING.md`.
 - Every change goes through a pull request reviewed by CodeRabbit, merged with a merge commit. Nothing is pushed
   straight to `main`.
+- Australian English in documentation, code comments and user-facing text (colour, behaviour, licence, centre,
+  -ise). Code identifiers, APIs, file names, proper names and quoted text keep their own spelling.
 
 ## Open decisions
 

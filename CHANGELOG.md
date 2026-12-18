@@ -20,6 +20,8 @@ Rules blocks on the Anagram Marketplace.
 - `kit.text()`: letter-spaced, engraved text for a block's picture.
 - The art file is checked before drawing: body colour, knobs and selectors, variants and `SPRITE_BOX` must make sense,
   or the tool stops with a message saying what is wrong.
+- Australian English for documentation, code comments and user-facing text: a rule in `CLAUDE.md`,
+  `templates/CLAUDE.md` and `DESIGN.md` (engineering conventions).
 - `DESIGN.md`: the pedal frame's standards (enclosure, knobs, window, picture, display, LED, name, vendor, variants),
   and an open decision on pictures that follow a setting.
 
