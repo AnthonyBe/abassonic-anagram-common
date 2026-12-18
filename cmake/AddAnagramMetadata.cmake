@@ -20,8 +20,10 @@ cmake_minimum_required(VERSION 3.14...3.31) # same range as the project (sets po
 if(NOT BUNDLE_DIR OR NOT CATEGORY)
   message(FATAL_ERROR "AddAnagramMetadata: BUNDLE_DIR and CATEGORY must be set")
 endif()
-if(INSTRUMENT AND NOT INSTRUMENT MATCHES "^(bass|guitar)$")
-  message(FATAL_ERROR "AddAnagramMetadata: INSTRUMENT must be bass or guitar (or not set, for all instruments), "
+# Presence, not truth: CMake treats OFF, FALSE, 0, NOTFOUND (and "") as false, and those must fail like any other
+# wrong value instead of quietly meaning "no instrument". Only leaving -DINSTRUMENT out means all instruments.
+if(DEFINED INSTRUMENT AND NOT INSTRUMENT MATCHES "^(bass|guitar)$")
+  message(FATAL_ERROR "AddAnagramMetadata: INSTRUMENT must be bass or guitar (or left out, for all instruments), "
                       "not '${INSTRUMENT}'")
 endif()
 
@@ -58,7 +60,7 @@ endif()
 # 2. instrument, right after the abbreviation. Any existing line goes first, so an incremental build that changes or
 #    drops INSTRUMENT (without DPF regenerating the TTL) doesn't keep the old value. Darkglass allows only one value.
 string(REGEX REPLACE "\n    dg:betterSuitedFor dg:[A-Za-z]+ ;" "" _ttl "${_ttl}")
-if(INSTRUMENT)
+if(DEFINED INSTRUMENT)
   string(REGEX REPLACE "(\n    dg:abbreviation \"[^\"]*\" ;)" "\\1\n    dg:betterSuitedFor dg:${INSTRUMENT} ;" _ttl "${_ttl}")
 endif()
 
@@ -122,7 +124,7 @@ endif()
 string(APPEND _out "${_rest}")
 set(_ttl "${_out}")
 
-if(INSTRUMENT)
+if(DEFINED INSTRUMENT)
   if(NOT _ttl MATCHES "dg:betterSuitedFor dg:${INSTRUMENT} ;")
     message(FATAL_ERROR "AddAnagramMetadata: couldn't add dg:betterSuitedFor (no dg:abbreviation line?) in ${_target_file}")
   endif()

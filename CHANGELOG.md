@@ -10,7 +10,9 @@ The instrument becomes optional, following Darkglass's `CATEGORIES.md` of 17 Dec
 ### Changed
 - `abassonic_anagram_lv2_extras()` and `cmake/AddAnagramMetadata.cmake`: `INSTRUMENT` is optional. Left out, no
   `dg:betterSuitedFor` is written. When given it must be `bass` or `guitar` (the only values Darkglass allows); anything
-  else fails the build. Blocks that pass `INSTRUMENT bass` build exactly as before.
+  else fails the build, including CMake's false-like values (`OFF`, `FALSE`, `0`, `NOTFOUND`, empty), which could
+  otherwise be mistaken for "no instrument" (from CodeRabbit's review). Only leaving `INSTRUMENT` out means all
+  instruments. Blocks that pass `INSTRUMENT bass` build exactly as before.
 - `DESIGN.md`: `dg:bass` for blocks made for bass (Defretter); no instrument for blocks just as useful on any
   instrument (Monofy).
 
@@ -19,8 +21,10 @@ The instrument becomes optional, following Darkglass's `CATEGORIES.md` of 17 Dec
   regenerate the TTL could keep an old instrument after `INSTRUMENT` changed. It now replaces or removes the line.
 
 ### Tests
-- `tests/test_ttl_patch.cmake`: 44 checks (13 new): no instrument, guitar, switching instrument and dropping it on an
-  already patched file, and `drums` / `Bass` failing without touching the file.
+- `tests/test_ttl_patch.cmake`: 49 checks (18 new): no instrument, guitar, switching instrument and dropping it on an
+  already patched file, and `drums`, `Bass`, `OFF`, `FALSE`, `0`, `NOTFOUND` and an empty value failing without
+  touching the file. The build function's own check was tested by configuring Monofy with `INSTRUMENT OFF`, `0`,
+  `drums`, a missing value (all fail with a message), `guitar` and no instrument (both configure).
 
 ## 0.1.3 - 2026-12-17
 

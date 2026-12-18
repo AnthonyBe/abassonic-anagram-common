@@ -67,8 +67,15 @@ function(abassonic_anagram_lv2_extras TARGET)
     set(ARG_IMAGES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/images")
   endif()
 
+  # Presence, not truth: INSTRUMENT OFF / FALSE / 0 must fail, not quietly mean "all instruments".
   set(_instrument_arg)
-  if(ARG_INSTRUMENT)
+  if("INSTRUMENT" IN_LIST ARG_KEYWORDS_MISSING_VALUES)
+    message(FATAL_ERROR "abassonic_anagram_lv2_extras: INSTRUMENT needs a value (bass or guitar); "
+                        "leave it out for a block suited to all instruments")
+  elseif(DEFINED ARG_INSTRUMENT)
+    if(NOT ARG_INSTRUMENT MATCHES "^(bass|guitar)$")
+      message(FATAL_ERROR "abassonic_anagram_lv2_extras: INSTRUMENT must be bass or guitar, not '${ARG_INSTRUMENT}'")
+    endif()
     set(_instrument_arg "-DINSTRUMENT=${ARG_INSTRUMENT}")
   endif()
 
