@@ -346,6 +346,63 @@ with tempfile.TemporaryDirectory() as tmp:
     for f in kept:
         real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
 
+    # --- Ctrl-C while putting a file back: the rollback carries on, then passes the interruption on, and nothing
+    #     that wasn't put back is deleted
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+
+    def interrupted_restore(src, dst):
+        if str(dst).endswith("anagram-block-sprite.png") and not str(src).endswith(".previous"):
+            raise OSError("simulated failure")
+        if str(dst).endswith("anagram-block-frames.png") and str(src).endswith(".previous"):
+            raise KeyboardInterrupt
+        return real_replace(src, dst)
+
+    os.replace = interrupted_restore
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            mbi.generate(vart2, out2)
+        check(False, "Ctrl-C in the rollback: the tool stops")
+    except KeyboardInterrupt:
+        check(True, "Ctrl-C in the rollback: the interruption is passed on")
+    except OSError:
+        check(False, "Ctrl-C in the rollback: the interruption is passed on")
+    finally:
+        os.replace = real_replace
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(all(before[n] == after[n] for n in others), "Ctrl-C in the rollback: every other image is still put back")
+    kept = [f for f in os.listdir(os.path.join(out2, "images")) if f.endswith(".previous")]
+    check(len(kept) == 1 and open(os.path.join(out2, "images", kept[0]), "rb").read()
+          == before["anagram-block-frames.png"], f"Ctrl-C in the rollback: that image's previous version is kept ({kept})")
+    for f in kept:
+        real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
+
+    # --- Ctrl-C right after a file is set aside: its previous version is never deleted
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+
+    def interrupt_after_set_aside(src, dst):
+        result = real_replace(src, dst)
+        if str(src).endswith("anagram-block-frames.png") and str(dst).endswith(".previous"):
+            raise KeyboardInterrupt
+        return result
+
+    os.replace = interrupt_after_set_aside
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            mbi.generate(vart2, out2)
+        check(False, "Ctrl-C after a set-aside: the tool stops")
+    except KeyboardInterrupt:
+        check(True, "Ctrl-C after a set-aside: the tool stops")
+    finally:
+        os.replace = real_replace
+    images = os.path.join(out2, "images")
+    frames_now = os.path.join(images, "anagram-block-frames.png")
+    kept = [f for f in os.listdir(images) if f.endswith(".previous")]
+    survived = (os.path.exists(frames_now) and open(frames_now, "rb").read() == before["anagram-block-frames.png"]) or \
+        any(open(os.path.join(images, f), "rb").read() == before["anagram-block-frames.png"] for f in kept)
+    check(survived, "Ctrl-C after a set-aside: the background strip's previous version still exists")
+    for f in kept:
+        real_replace(os.path.join(images, f), frames_now)
+
     # --- failing to delete a stale strip only warns: the new images are already in place
     write(tmp, "variant_art2.py", VARIANT_ART)
     mbi.generate(vart2, out2)

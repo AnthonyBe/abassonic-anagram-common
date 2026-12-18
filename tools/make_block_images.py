@@ -31,6 +31,8 @@ a recessed window, an LED, the block name and the ABASSONIC line. The block draw
 
 The legacy frame (common 0.1 and 0.2) is used when BODY is not defined, so a block that hasn't moved to the pedal
 frame keeps its images pixel for pixel: a flat dark panel with the title at the top and a caption at the bottom.
+The pedal frame's names (KNOBS, knobs, VARIANTS, STATIC_VARIANT, SPRITE_BOX) are reserved: a legacy art file that
+defines one is stopped with a message, as it most likely forgot BODY. Rename a helper of its own that clashes.
 
     TITLE = "Monofy"                      # drawn at the top in Barlow SemiBold
     CAPTION = "STEREO TO MONO"            # drawn at the bottom in Barlow Medium, letter-spaced, upper case
@@ -637,14 +639,16 @@ def _save_all(files):
 
     Each image is written to a temporary file next to its target first, with the target's current permissions (or
     the usual ones for a new file, rather than the owner-only ones of a temporary file). Only then are the targets
-    replaced, each one's previous file kept aside (<temporary file>.previous) until all are in place. If anything
-    fails, every file already replaced is put back as it was; a previous file that can't be put back is never
-    deleted, and a warning says where it is. No other temporary file is left behind."""
+    replaced, each one's previous file kept aside (<temporary file>.previous) until all are in place.
+
+    If anything fails or is interrupted (Ctrl-C included), every file already replaced is put back; the rollback
+    carries on past a file it can't put back and passes an interruption on once it has finished. A previous file is
+    only ever deleted after every target is in place: on any failure, whatever wasn't put back stays on disk beside
+    its target (a warning says where), so an image can't be lost."""
     mask = os.umask(0)
     os.umask(mask)
     staged = []    # (temporary file, target)
     done = []      # (target, its previous file moved aside, or None if it is new)
-    keep = set()   # previous files that couldn't be put back: never deleted
     try:
         for path, img in files.items():
             fd, tmp = tempfile.mkstemp(suffix=".png", dir=os.path.dirname(path))
@@ -662,7 +666,7 @@ def _save_all(files):
                 done.append((path, previous))
                 os.replace(tmp, path)
         except BaseException:
-            # put back every file already replaced, carrying on past any that fails
+            interrupted = None
             for path, previous in reversed(done):
                 try:
                     if previous is not None:
@@ -670,12 +674,15 @@ def _save_all(files):
                             os.replace(previous, path)
                     elif os.path.exists(path):
                         os.remove(path)
-                except OSError as e:
+                except BaseException as e:   # an OSError, or Ctrl-C: carry on with the others either way
+                    if not isinstance(e, Exception):
+                        interrupted = interrupted or e
                     if previous is not None:
-                        keep.add(previous)
-                        _warn(f"couldn't put back {path} ({e.strerror}); its previous version is kept as {previous}")
+                        _warn(f"couldn't put back {path}; its previous version is kept as {previous}")
                     else:
-                        _warn(f"couldn't remove the new {path} ({e.strerror})")
+                        _warn(f"couldn't remove the new {path}")
+            if interrupted is not None:
+                raise interrupted
             raise
         for _, previous in done:
             if previous is not None:
@@ -684,13 +691,13 @@ def _save_all(files):
                 except OSError as e:
                     _warn(f"couldn't delete {previous} ({e.strerror})")
     finally:
+        # Temporary files only. A previous file still here after a failure is the only copy of that image.
         for tmp, _ in staged:
-            for leftover in (tmp, tmp + ".previous"):
-                if leftover not in keep and os.path.exists(leftover):
-                    try:
-                        os.remove(leftover)
-                    except OSError:
-                        pass
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
 
 
 def generate(art_path, project):
