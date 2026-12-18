@@ -248,6 +248,70 @@ with tempfile.TemporaryDirectory() as tmp:
     check(before == after, "after a failure every image is unchanged (no new background beside an old sprite)")
     check(not [f for f in os.listdir(os.path.join(out2, "images")) if f.startswith("tmp")], "no temporary files left")
 
+    # --- the images keep the usual permissions (or the ones they had), not a temporary file's owner-only ones
+    if os.name == "posix":
+        import stat
+        mask = os.umask(0)
+        os.umask(mask)
+        on_path = os.path.join(out2, "images", "anagram-block-on.png")
+        check(stat.S_IMODE(os.stat(on_path).st_mode) == 0o666 & ~mask, "a new image gets the usual permissions")
+        os.chmod(on_path, 0o640)
+        write(tmp, "variant_art2.py", VARIANT_ART)
+        mbi.generate(vart2, out2)
+        check(stat.S_IMODE(os.stat(on_path).st_mode) == 0o640, "a replaced image keeps its permissions")
+
+    # --- a failure while putting the files in place puts back the ones already replaced
+    write(tmp, "variant_art2.py", VARIANT_ART)
+    mbi.generate(vart2, out2)
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    write(tmp, "variant_art2.py", VARIANT_ART.replace('BODY = (87, 51, 92)', 'BODY = (200, 40, 40)'))
+    real_replace = os.replace
+
+    def failing_replace(src, dst):
+        if str(dst).endswith("anagram-block-sprite.png") and not str(src).endswith(".previous"):
+            raise OSError("simulated failure")
+        return real_replace(src, dst)
+
+    os.replace = failing_replace
+    try:
+        mbi.generate(vart2, out2)
+        check(False, "a failure while replacing the sprite stops the tool")
+    except OSError:
+        check(True, "a failure while replacing the sprite stops the tool")
+    finally:
+        os.replace = real_replace
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(before == after, "after a failed replacement every image is back as it was")
+    leftovers = [f for d in ("", "marketplace") for f in os.listdir(os.path.join(out2, "images", d))
+                 if f.startswith("tmp")]
+    check(not leftovers, f"no temporary or set-aside files left ({leftovers})")
+
+    # --- failing to delete a stale strip only warns: the new images are already in place
+    import contextlib
+    import io
+    write(tmp, "variant_art2.py", VARIANT_ART)
+    mbi.generate(vart2, out2)
+    write(tmp, "variant_art2.py", PEDAL)
+    real_remove = os.remove
+
+    def failing_remove(path):
+        if str(path).endswith("anagram-block-sprite.png"):
+            raise PermissionError(13, "Permission denied")
+        return real_remove(path)
+
+    os.remove = failing_remove
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            mbi.generate(vart2, out2)
+        check(True, "a stale strip that can't be deleted doesn't fail the run")
+    except OSError:
+        check(False, "a stale strip that can't be deleted doesn't fail the run")
+    finally:
+        os.remove = real_remove
+    check("warning" in err.getvalue() and "anagram-block-sprite.png" in err.getvalue(), "it warns about the strip")
+    check(not os.path.exists(os.path.join(out2, "images", "anagram-block-frames.png")), "the other stale strip goes")
+
     # --- art files that must be rejected
     base = 'TITLE = "x"\nBODY = (1, 2, 3)\n'
     knobs_ok = 'KNOBS = [("A", 0.5)]\n'

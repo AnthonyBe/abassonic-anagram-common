@@ -75,6 +75,7 @@ import inspect
 import math
 import os
 import random
+import stat
 import sys
 import tempfile
 import types
@@ -624,22 +625,47 @@ def validate_art(mod, path):
 
 
 def _save_all(files):
-    """Writes {path: image} so that either every file is replaced or none is: each image goes to a temporary file
-    next to its target first, and the targets are only replaced once all of them have been written."""
-    temps = []
+    """Writes {path: image} so that either every file is replaced or none is.
+
+    Each image is written to a temporary file next to its target first, with the target's current permissions (or
+    the usual ones for a new file, rather than the owner-only ones of a temporary file). Only then are the targets
+    replaced, each one's previous file kept aside until all are in place. If anything fails, the files already
+    replaced are put back as they were, and no temporary file is left behind."""
+    mask = os.umask(0)
+    os.umask(mask)
+    staged = []    # (temporary file, target)
+    done = []      # (target, its previous file moved aside, or None if it is new)
     try:
         for path, img in files.items():
             fd, tmp = tempfile.mkstemp(suffix=".png", dir=os.path.dirname(path))
             os.close(fd)
-            temps.append((tmp, path))
+            staged.append((tmp, path))
             img.save(tmp, format="PNG")
-        for tmp, path in temps:
-            os.replace(tmp, path)
-        temps = []
+            mode = stat.S_IMODE(os.stat(path).st_mode) if os.path.exists(path) else 0o666 & ~mask
+            os.chmod(tmp, mode)
+        try:
+            for tmp, path in staged:
+                previous = None
+                if os.path.exists(path):
+                    previous = tmp + ".previous"
+                    os.replace(path, previous)
+                done.append((path, previous))
+                os.replace(tmp, path)
+        except BaseException:
+            for path, previous in reversed(done):
+                if previous is not None:
+                    os.replace(previous, path)
+                elif os.path.exists(path):
+                    os.remove(path)
+            raise
+        for _, previous in done:
+            if previous is not None:
+                os.remove(previous)
     finally:
-        for tmp, _ in temps:
-            if os.path.exists(tmp):
-                os.remove(tmp)
+        for tmp, _ in staged:
+            for leftover in (tmp, tmp + ".previous"):
+                if os.path.exists(leftover):
+                    os.remove(leftover)
 
 
 def generate(art_path, project):
@@ -687,9 +713,14 @@ def generate(art_path, project):
 
     _save_all(files)
     if not with_strips:
+        # Strips left over from a version of the art that had variants. They are not part of the bundle unless a
+        # block's styling uses them, and the new images are already in place, so failing to delete one only warns.
         for path in (sprite_path, frames_path):
-            if os.path.exists(path):
-                os.remove(path)  # left over from a version of the art that had variants
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError as e:
+                print(f"warning: couldn't delete the old {os.path.basename(path)}: {e.strerror}", file=sys.stderr)
     return [os.path.relpath(p, out).replace(os.sep, "/") for p in files]
 
 
