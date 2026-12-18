@@ -2,6 +2,37 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.2.0 - 2026-12-18
+
+The instrument becomes optional, following Darkglass's `CATEGORIES.md` of 17 December 2026: a plugin without
+`dg:betterSuitedFor` is treated as suited to all instruments.
+
+### Changed
+- `abassonic_anagram_lv2_extras()` and `cmake/AddAnagramMetadata.cmake`: `INSTRUMENT` is optional. Left out, no
+  `dg:betterSuitedFor` is written. When given it must be `bass` or `guitar` (the only values Darkglass allows); anything
+  else fails the build, including CMake's false-like values (`OFF`, `FALSE`, `0`, `NOTFOUND`, empty), which could
+  otherwise be mistaken for "no instrument" (from CodeRabbit's review). Only leaving `INSTRUMENT` out means all
+  instruments. Blocks that pass `INSTRUMENT bass` build exactly as before.
+- New `cmake/InstrumentArg.cmake`: the build function's `INSTRUMENT` check, kept separate so it can be tested. It reads
+  the raw arguments, so `INSTRUMENT` with no value fails on CMake 3.14 too, which has no `KEYWORDS_MISSING_VALUES`,
+  and `INSTRUMENT` given twice fails instead of one of the values being picked silently (from CodeRabbit's reviews).
+- `DESIGN.md`: `dg:bass` for blocks made for bass (Defretter); no instrument for blocks just as useful on any
+  instrument (Monofy).
+
+### Fixed
+- `AddAnagramMetadata.cmake` kept an existing `dg:betterSuitedFor` line, so an incremental build where DPF didn't
+  regenerate the TTL could keep an old instrument after `INSTRUMENT` changed. It now replaces or removes the line.
+
+### Tests
+- `tests/test_ttl_patch.cmake`: 49 checks (18 new): no instrument, guitar, switching instrument and dropping it on an
+  already patched file, and `drums`, `Bass`, `OFF`, `FALSE`, `0`, `NOTFOUND` and an empty value failing without
+  touching the file. The build function's own check was tested by configuring Monofy with `INSTRUMENT OFF`, `0`,
+  `drums`, a missing value (all fail with a message), `guitar` and no instrument (both configure).
+- New `tests/test_instrument_arg.cmake` (14 checks), also run by the blocks' ctest: bass, guitar, left out; `OFF`,
+  `FALSE`, `0`, `NOTFOUND`, `drums`, `Bass`, no value, an empty value, a keyword in place of the value and a repeated
+  `INSTRUMENT` all fail. Its scratch files go in a temporary folder that is removed afterwards.
+  Both test files also pass under CMake 3.14.4, the oldest version the blocks support.
+
 ## 0.1.3 - 2026-12-17
 
 Catches up with Darkglass's Plugin-Dev-Setup documentation of 15–16 December 2026 (validation requirement,

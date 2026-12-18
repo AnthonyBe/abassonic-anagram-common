@@ -281,13 +281,64 @@ expect_fail("${_rc}" "fails when the type line has no lv2:Plugin, even with the 
 # --- edge: missing arguments, an empty bundle, an unknown Quick Pot port
 execute_process(COMMAND ${CMAKE_COMMAND} -DBUNDLE_DIR=${WORK_DIR} -P ${SRC_DIR}/cmake/AddAnagramMetadata.cmake
                 RESULT_VARIABLE _rc OUTPUT_QUIET ERROR_QUIET)
-expect_fail("${_rc}" "fails without CATEGORY / INSTRUMENT")
+expect_fail("${_rc}" "fails without CATEGORY")
 file(REMOVE_RECURSE "${WORK_DIR}/empty.lv2")
 file(MAKE_DIRECTORY "${WORK_DIR}/empty.lv2")
 run_meta("${WORK_DIR}/empty.lv2" _rc)
 expect_fail("${_rc}" "fails on a bundle with no TTL")
 run_quickpot("${WORK_DIR}/happy.lv2" nosuchport _rc)
 expect_fail("${_rc}" "AddQuickPot fails for a port that doesn't exist")
+
+# --- instrument is optional: without it there is no dg:betterSuitedFor (suited to all instruments)
+function(run_meta_with _dir _rc)
+  execute_process(COMMAND ${CMAKE_COMMAND} -DBUNDLE_DIR=${_dir} -DCATEGORY=dg:UtilityBlock ${ARGN}
+                          -P ${SRC_DIR}/cmake/AddAnagramMetadata.cmake
+                  RESULT_VARIABLE _r OUTPUT_QUIET ERROR_QUIET)
+  set(${_rc} ${_r} PARENT_SCOPE)
+endfunction()
+
+make_bundle(noinstr "${_sample}" _dir)
+run_meta_with("${_dir}" _rc)
+file(READ "${_dir}/Plugin_dsp.ttl" _t)
+expect_ok("${_rc}" "succeeds without INSTRUMENT")
+expect_not_contains("${_t}" "betterSuitedFor" "no dg:betterSuitedFor without INSTRUMENT")
+expect_contains("${_t}" "a lv2:UtilityPlugin, dg:UtilityBlock, lv2:Plugin" "category still added without INSTRUMENT")
+expect_contains("${_t}" "lv2:minimum -24.0 ;" "decimal ranges still written without INSTRUMENT")
+
+# --- guitar
+make_bundle(guitar "${_sample}" _dir)
+run_meta_with("${_dir}" _rc -DINSTRUMENT=guitar)
+file(READ "${_dir}/Plugin_dsp.ttl" _t)
+expect_ok("${_rc}" "succeeds with INSTRUMENT=guitar")
+expect_contains("${_t}" "dg:abbreviation \"MFY\" ;\n    dg:betterSuitedFor dg:guitar ;" "guitar added after the abbreviation")
+
+# --- an incremental build that changes or drops the instrument (TTL not regenerated) never keeps the old one
+make_bundle(switch "${_sample}" _dir)
+run_meta_with("${_dir}" _rc -DINSTRUMENT=bass)
+run_meta_with("${_dir}" _rc -DINSTRUMENT=guitar)
+file(READ "${_dir}/Plugin_dsp.ttl" _t)
+count_of("${_t}" "dg:betterSuitedFor" _n)
+expect_equal("${_n}" "1" "bass -> guitar leaves exactly one dg:betterSuitedFor")
+expect_contains("${_t}" "dg:betterSuitedFor dg:guitar ;" "bass -> guitar ends on guitar")
+run_meta_with("${_dir}" _rc)
+file(READ "${_dir}/Plugin_dsp.ttl" _t)
+expect_ok("${_rc}" "dropping INSTRUMENT on an already patched file succeeds")
+expect_not_contains("${_t}" "betterSuitedFor" "dropping INSTRUMENT removes the old dg:betterSuitedFor")
+
+# --- edge: anything but bass or guitar fails the build
+make_bundle(badinstr "${_sample}" _dir)
+run_meta_with("${_dir}" _rc -DINSTRUMENT=drums)
+expect_fail("${_rc}" "fails with INSTRUMENT=drums")
+run_meta_with("${_dir}" _rc -DINSTRUMENT=Bass)
+expect_fail("${_rc}" "fails with INSTRUMENT=Bass (values are lower case)")
+foreach(_false_like OFF FALSE 0 NOTFOUND)
+  run_meta_with("${_dir}" _rc -DINSTRUMENT=${_false_like})
+  expect_fail("${_rc}" "fails with INSTRUMENT=${_false_like} (false-like values are not 'no instrument')")
+endforeach()
+run_meta_with("${_dir}" _rc "-DINSTRUMENT=")
+expect_fail("${_rc}" "fails with an empty INSTRUMENT")
+file(READ "${_dir}/Plugin_dsp.ttl" _t)
+expect_equal("${_t}" "${_sample}" "a failed run leaves the file untouched")
 
 message("TTL patch tests: ${_checks} checks, ${_failures} failed")
 if(_failures GREATER 0)

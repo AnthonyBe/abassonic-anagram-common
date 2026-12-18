@@ -24,7 +24,7 @@ Status of each rule: **Rule** = applies to every block; **Open** = still to be d
 | VST3 IDs | `DISTRHO_PLUGIN_BRAND_ID` / `UNIQUE_ID`: four characters each, unique per block. Never change after the first release |
 | CLAP ID | New blocks: `com.abassonic.<block>`. Existing blocks keep `com.example.<block>` (changing it breaks saved CLAP projects) |
 | Category | A Darkglass category (`dg:<Name>Block`, see Darkglass's `CATEGORIES.md`) **together with** the closest LV2 class; the Darkglass validator warns without the first. Defretter: `dg:FilterBlock` + `lv2:FilterPlugin` (*EQs, Filters & Dynamics › Filter* from KosmOS 1.21); Monofy: `dg:UtilityBlock` + `lv2:UtilityPlugin` (*Loaders & Utilities › Utility*) |
-| Instrument | `dg:betterSuitedFor dg:bass` |
+| Instrument | `dg:betterSuitedFor dg:bass` for a block made for bass (Defretter). **Left out** for a block that is just as useful on any instrument (Monofy), so the Anagram's instrument filter shows it for everyone (Darkglass's `CATEGORIES.md`: no value = suited to all instruments). One value at most; `dg:guitar` is the other |
 | Free or paid | Decided per block. **Paid**: `DISTRHO_PLUGIN_IS_COMMERCIAL 1`, runs only with a licence for that block (without one it runs as a trial); licence: proprietary, all rights reserved. **Free**: `DISTRHO_PLUGIN_IS_COMMERCIAL 0`, runs on any Anagram; licence: ISC. Defretter is paid, Monofy is free |
 | Copy protection | Darkglass's libnickel for every block, free ones included, as Darkglass asks (`LICENSING.md`). DPF links it and writes the `licns:` metadata by itself in the Anagram build (the Docker toolchain's `-D_DARKGLASS_DEVICE_PABLITO`); nothing to add per block |
 

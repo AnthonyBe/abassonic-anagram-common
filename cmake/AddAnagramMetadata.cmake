@@ -1,13 +1,14 @@
 # Adds Darkglass-specific metadata to an already-generated plugin TTL (DPF can't emit these itself):
 #
 #   - a Darkglass block category next to the LV2 one:   a lv2:FilterPlugin, dg:FilterBlock, lv2:Plugin, ...
-#   - the instrument the block is meant for:              dg:betterSuitedFor dg:bass ;
+#   - the instrument the block is meant for, if any:      dg:betterSuitedFor dg:bass ;   (only with INSTRUMENT; without
+#     it the Anagram treats the block as suited to all instruments, per Darkglass's CATEGORIES.md)
 #   - decimal ranges on non-integer control ports:        lv2:maximum 12.0 ;   (DPF writes "12", which the Darkglass
 #     validator reports as a pedantic note for a port without lv2:integer)
 #
 # Both properties are defined in Darkglass's LV2-Extensions (dg-properties.lv2).
 #
-# Usage:  cmake -DBUNDLE_DIR=<path/to/Plugin.lv2> -DCATEGORY=dg:FilterBlock -DINSTRUMENT=bass
+# Usage:  cmake -DBUNDLE_DIR=<path/to/Plugin.lv2> -DCATEGORY=dg:FilterBlock [-DINSTRUMENT=bass|guitar]
 #               -P AddAnagramMetadata.cmake
 #
 # The plugin TTL is the one in the bundle that has dg:abbreviation. Running the script again changes nothing.
@@ -16,8 +17,14 @@
 
 cmake_minimum_required(VERSION 3.14...3.31) # same range as the project (sets policies for this script)
 
-if(NOT BUNDLE_DIR OR NOT CATEGORY OR NOT INSTRUMENT)
-  message(FATAL_ERROR "AddAnagramMetadata: BUNDLE_DIR, CATEGORY and INSTRUMENT must be set")
+if(NOT BUNDLE_DIR OR NOT CATEGORY)
+  message(FATAL_ERROR "AddAnagramMetadata: BUNDLE_DIR and CATEGORY must be set")
+endif()
+# Presence, not truth: CMake treats OFF, FALSE, 0, NOTFOUND (and "") as false, and those must fail like any other
+# wrong value instead of quietly meaning "no instrument". Only leaving -DINSTRUMENT out means all instruments.
+if(DEFINED INSTRUMENT AND NOT INSTRUMENT MATCHES "^(bass|guitar)$")
+  message(FATAL_ERROR "AddAnagramMetadata: INSTRUMENT must be bass or guitar (or left out, for all instruments), "
+                      "not '${INSTRUMENT}'")
 endif()
 
 file(GLOB _ttl_files "${BUNDLE_DIR}/*.ttl")
@@ -50,8 +57,10 @@ if(_has_cat EQUAL -1)
   string(REGEX REPLACE "(\n    a [^;\n]*)(lv2:Plugin)" "\\1${CATEGORY}, \\2" _ttl "${_ttl}")
 endif()
 
-# 2. instrument, right after the abbreviation
-if(NOT _ttl MATCHES "dg:betterSuitedFor")
+# 2. instrument, right after the abbreviation. Any existing line goes first, so an incremental build that changes or
+#    drops INSTRUMENT (without DPF regenerating the TTL) doesn't keep the old value. Darkglass allows only one value.
+string(REGEX REPLACE "\n    dg:betterSuitedFor dg:[A-Za-z]+ ;" "" _ttl "${_ttl}")
+if(DEFINED INSTRUMENT)
   string(REGEX REPLACE "(\n    dg:abbreviation \"[^\"]*\" ;)" "\\1\n    dg:betterSuitedFor dg:${INSTRUMENT} ;" _ttl "${_ttl}")
 endif()
 
@@ -115,12 +124,17 @@ endif()
 string(APPEND _out "${_rest}")
 set(_ttl "${_out}")
 
-if(NOT _ttl MATCHES "dg:betterSuitedFor dg:${INSTRUMENT} ;")
-  message(FATAL_ERROR "AddAnagramMetadata: couldn't add dg:betterSuitedFor (no dg:abbreviation line?) in ${_target_file}")
+if(DEFINED INSTRUMENT)
+  if(NOT _ttl MATCHES "dg:betterSuitedFor dg:${INSTRUMENT} ;")
+    message(FATAL_ERROR "AddAnagramMetadata: couldn't add dg:betterSuitedFor (no dg:abbreviation line?) in ${_target_file}")
+  endif()
+  set(_instrument_msg "dg:betterSuitedFor dg:${INSTRUMENT}")
+else()
+  set(_instrument_msg "no instrument (all instruments)")
 endif()
 
 if(NOT "${_ttl}" STREQUAL "${_orig}")
   file(WRITE "${_target_file}" "${_ttl}")
   get_filename_component(_name "${_target_file}" NAME)
-  message(STATUS "AddAnagramMetadata: ${CATEGORY}, dg:betterSuitedFor dg:${INSTRUMENT} and decimal ranges in ${_name}")
+  message(STATUS "AddAnagramMetadata: ${CATEGORY}, ${_instrument_msg} and decimal ranges in ${_name}")
 endif()
