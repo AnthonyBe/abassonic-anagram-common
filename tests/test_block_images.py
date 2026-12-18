@@ -321,6 +321,31 @@ with tempfile.TemporaryDirectory() as tmp:
     for f in kept:
         real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
 
+    # --- the same, with a stderr that can't be written to: the warnings don't stop the rollback or hide the error
+    class BrokenStderr:
+        def write(self, _):
+            raise OSError("stderr is gone")
+
+        def flush(self):
+            raise OSError("stderr is gone")
+
+    before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    os.replace = failing_replace_and_restore
+    try:
+        with contextlib.redirect_stderr(BrokenStderr()):
+            mbi.generate(vart2, out2)
+        check(False, "broken stderr: the tool still stops")
+    except OSError as e:
+        check("simulated failure" in str(e), f"broken stderr: the original error comes through ({e})")
+    finally:
+        os.replace = real_replace
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(all(before[n] == after[n] for n in others), "broken stderr: every other image is still put back")
+    kept = [f for f in os.listdir(os.path.join(out2, "images")) if f.endswith(".previous")]
+    check(len(kept) == 1, f"broken stderr: the one that couldn't be put back is still kept ({kept})")
+    for f in kept:
+        real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
+
     # --- failing to delete a stale strip only warns: the new images are already in place
     write(tmp, "variant_art2.py", VARIANT_ART)
     mbi.generate(vart2, out2)

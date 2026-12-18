@@ -624,6 +624,14 @@ def validate_art(mod, path):
         _check_knobs(path, mod.KNOBS, "KNOBS")
 
 
+def _warn(message):
+    """A warning on stderr that can never fail: a warning must not stop a rollback or hide the real error."""
+    try:
+        print("warning: " + message, file=sys.stderr)
+    except Exception:
+        pass
+
+
 def _save_all(files):
     """Writes {path: image} so that either every file is replaced or none is.
 
@@ -665,17 +673,16 @@ def _save_all(files):
                 except OSError as e:
                     if previous is not None:
                         keep.add(previous)
-                        print(f"warning: couldn't put back {path} ({e.strerror}); its previous version is kept as "
-                              f"{previous}", file=sys.stderr)
+                        _warn(f"couldn't put back {path} ({e.strerror}); its previous version is kept as {previous}")
                     else:
-                        print(f"warning: couldn't remove the new {path} ({e.strerror})", file=sys.stderr)
+                        _warn(f"couldn't remove the new {path} ({e.strerror})")
             raise
         for _, previous in done:
             if previous is not None:
                 try:
                     os.remove(previous)
                 except OSError as e:
-                    print(f"warning: couldn't delete {previous} ({e.strerror})", file=sys.stderr)
+                    _warn(f"couldn't delete {previous} ({e.strerror})")
     finally:
         for tmp, _ in staged:
             for leftover in (tmp, tmp + ".previous"):
@@ -688,7 +695,10 @@ def _save_all(files):
 
 def generate(art_path, project):
     """Draws and checks every image first, then writes them all together, so a failure leaves the previous images
-    as they were (in particular the background and sprite strips, which must match each other)."""
+    as they were (in particular the background and sprite strips, which must match each other).
+
+    Run one at a time for a given block: the tool is run by hand in the block's repo, and two runs writing the same
+    images/ folder at once aren't guarded against."""
     kit = Kit()
     art = load_art(art_path)
     out = os.path.join(project, "images")
@@ -738,7 +748,7 @@ def generate(art_path, project):
                 if os.path.exists(path):
                     os.remove(path)
             except OSError as e:
-                print(f"warning: couldn't delete the old {os.path.basename(path)}: {e.strerror}", file=sys.stderr)
+                _warn(f"couldn't delete the old {os.path.basename(path)}: {e.strerror}")
     return [os.path.relpath(p, out).replace(os.sep, "/") for p in files]
 
 
