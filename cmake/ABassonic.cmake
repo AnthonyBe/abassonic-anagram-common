@@ -22,6 +22,7 @@ string(STRIP "${ABASSONIC_COMMON_VERSION}" ABASSONIC_COMMON_VERSION)
 message(STATUS "abassonic-anagram-common ${ABASSONIC_COMMON_VERSION}")
 
 include("${CMAKE_CURRENT_LIST_DIR}/EmbedFile.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/InstrumentArg.cmake")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # DPF, pinned once for every block
@@ -67,17 +68,9 @@ function(abassonic_anagram_lv2_extras TARGET)
     set(ARG_IMAGES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/images")
   endif()
 
-  # Presence, not truth: INSTRUMENT OFF / FALSE / 0 must fail, not quietly mean "all instruments".
-  set(_instrument_arg)
-  if("INSTRUMENT" IN_LIST ARG_KEYWORDS_MISSING_VALUES)
-    message(FATAL_ERROR "abassonic_anagram_lv2_extras: INSTRUMENT needs a value (bass or guitar); "
-                        "leave it out for a block suited to all instruments")
-  elseif(DEFINED ARG_INSTRUMENT)
-    if(NOT ARG_INSTRUMENT MATCHES "^(bass|guitar)$")
-      message(FATAL_ERROR "abassonic_anagram_lv2_extras: INSTRUMENT must be bass or guitar, not '${ARG_INSTRUMENT}'")
-    endif()
-    set(_instrument_arg "-DINSTRUMENT=${ARG_INSTRUMENT}")
-  endif()
+  # Presence, not truth: INSTRUMENT OFF / FALSE / 0, or the keyword with no value, must fail, not quietly mean
+  # "all instruments" (see InstrumentArg.cmake; it reads the raw arguments, so it works on CMake 3.14 too).
+  abassonic_instrument_arg(_instrument_arg ${ARGN})
 
   get_target_property(_bundle ${TARGET} LV2_BUNDLE)
   if(NOT _bundle)
@@ -111,4 +104,7 @@ function(abassonic_add_common_tests)
            COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${ABASSONIC_COMMON_DIR}
                    -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/abassonic_ttl_patch_test
                    -P "${ABASSONIC_COMMON_DIR}/tests/test_ttl_patch.cmake")
+  add_test(NAME abassonic_instrument_arg
+           COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${ABASSONIC_COMMON_DIR}
+                   -P "${ABASSONIC_COMMON_DIR}/tests/test_instrument_arg.cmake")
 endfunction()

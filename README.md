@@ -12,6 +12,7 @@ Current version: **0.2.0** (see [CHANGELOG.md](CHANGELOG.md))
 | `cmake/AddQuickPot.cmake` | Post-build: marks a port as the Anagram Quick Pot (`dg:quickPot`) |
 | `cmake/AddAnagramMetadata.cmake` | Post-build: Darkglass block category, `dg:betterSuitedFor`, decimal ranges |
 | `cmake/EmbedFile.cmake` | Embeds a file (a font) into a C++ header |
+| `cmake/InstrumentArg.cmake` | Checks the optional `INSTRUMENT` (bass or guitar) of `abassonic_anagram_lv2_extras()` |
 | `cmake/toolchains/mingw-w64-x86_64.cmake` | Cross-builds the Windows VST3 on Linux |
 | `tools/make_block_images.py` | Draws a block's 200×200 ON/OFF images and 800×800 Marketplace image |
 | `tools/validate-lv2.sh` | Runs Darkglass's `lv2-anagram-validate` with all the extensions it needs |
