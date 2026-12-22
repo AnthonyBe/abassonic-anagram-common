@@ -573,8 +573,24 @@ with tempfile.TemporaryDirectory() as tmp:
     strip = Image.new("RGBA", (130 * 4, 110))
     for i, pair in enumerate(((cyan, red), (amber, yellow))):
         strip.paste(display(200, *pair).crop((35, 29, 165, 139)), (i * 130, 0))
-    found = mbi.colour_problems(art, dict(good, **{mbi.SPRITE: strip}))
+    def background(img):
+        both = Image.new("RGBA", (400, 200))
+        both.paste(img, (0, 0))
+        return both
+
+    found = mbi.colour_problems(art, dict(good, **{mbi.SPRITE: strip, mbi.FRAMES: background(good[mbi.ON_200])}))
     check(found and all(name.endswith("variant 1") for name, _ in found), f"close colours in one variant are found there ({found})")
+
+    # a signal outside SPRITE_BOX is measured on the background strip, which is what the device shows there
+    art = SimpleNamespace(signals=lambda v: points, VARIANTS=["a", "b"], STATIC_VARIANT=0, SPRITE_BOX=(140, 116, 660, 260))
+    strip = Image.new("RGBA", (130 * 4, 36))
+    for i in range(2):
+        strip.paste(display(200, cyan, red).crop((35, 29, 165, 65)), (i * 130, 0))
+    fine = dict(good, **{mbi.SPRITE: strip, mbi.FRAMES: background(good[mbi.ON_200])})
+    check(mbi.colour_problems(art, fine) == [], "a clear background strip passes")
+    found = mbi.colour_problems(art, dict(fine, **{mbi.FRAMES: background(display(200, cyan, (30, 5, 8)))}))
+    check(found and all("variant" in name and "right" in what for name, what in found),
+          f"a line too dark in the background strip only is found ({found})")
 
 print(f"block image tests: {checks} checks, {failures} failed")
 sys.exit(1 if failures else 0)

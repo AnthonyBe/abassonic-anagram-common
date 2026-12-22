@@ -16,7 +16,8 @@ glass display, turned knobs, the block name, the ABASSONIC line and an LED. The 
         ("WIDTH", 1.0),                   #   a knob: label, position from 0.0 (fully left) to 1.0 (fully right)
         ("LEVEL", 0.667),
     ]
-    SIGNALS = {                           # a point on each thing the picture tells apart by colour, for the check below
+    SIGNALS = {                           # a point on each thing the picture tells apart by colour, for the check below,
+                                          # at least 12 px clear of other lines
         "left input": (190, 202), "right input": (190, 314), "output": (610, 202),
     }
 
@@ -712,7 +713,8 @@ def _sample(img, x, y, reach=2):
 
 def _sample_small(img, x, y, background):
     """The colour a thin line shows at 200 px: of the pixels around the point, the one that stands out most from the
-    background. The line is only two or so pixels wide there, and its edges are mixed with the background."""
+    background. The line is only two or so pixels wide there, and its edges are mixed with the background. It looks up to
+    8 px (at 800 px) away from the point, so a signal's point has to be clear of other lines by more than that."""
     img = img.convert("RGB")
     px = [img.getpixel((int(x) + dx, int(y) + dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
     return max(px, key=lambda c: colour_vision.difference(c, background))
@@ -724,7 +726,7 @@ FRAMES, SPRITE = "anagram-block-frames.png", "anagram-block-sprite.png"
 
 def colour_problems(art, files):
     """Measures the colours at the signals' points on the images as people get them: the 800-px Marketplace image, the
-    200-px one on the device and, with a sprite, each variant's frame laid over the 200-px image as the device does.
+    200-px one on the device and, with a sprite, each variant's frame laid over the background strip as the device does.
     Returns [(image, problem)] where two are hard to tell apart, or one is hard to see against the display, for any kind
     of vision. files: {name: image} as draw_images() returns them."""
     static = art.STATIC_VARIANT if has_variants(art) else None
@@ -732,7 +734,7 @@ def colour_problems(art, files):
     if SPRITE in files:
         x0, y0, x1, y1 = (c // 4 for c in art.SPRITE_BOX)
         for i in range(len(art.VARIANTS)):
-            view = files[ON_200].copy()
+            view = files[FRAMES].crop((0, 0, 200, 200))      # its ON half
             view.paste(files[SPRITE].crop((i * (x1 - x0), 0, (i + 1) * (x1 - x0), y1 - y0)), (x0, y0))
             views.append((f"{SPRITE}, variant {i}", view, 4, i))
     found = []
