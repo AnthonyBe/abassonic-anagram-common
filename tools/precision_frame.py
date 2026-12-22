@@ -227,14 +227,15 @@ def _blur(a, sigma):
 
 # ------------------------------------------------------------------------------------------------------------- kit
 
-def make_kit(base_kit, draft=False):
-    """The kit for the Precision frame, built on make_block_images.py's Kit (block geometry, shadow, OFF darkening)"""
+def make_kit(base_kit, display, draft=False):
+    """The kit for the Precision frame, built on make_block_images.py's Kit (block geometry, shadow, OFF darkening).
+    display: the glass, (x0, y0, x1, y1) in pixels of the 800-px image"""
 
     class PrecisionKit(base_kit):
         """What a block's draw(kit, on) needs. Positions and widths are in pixels of the 800-px image, y down."""
 
         # the display's glass; keep the picture about 25 px inside it
-        WINDOW = (150, 127, 650, 389)
+        WINDOW = display
 
         # the display's colours. DESIGN.md says what each one means.
         AMBER = Light((1.0, 0.30, 0.018), 2.6)       # the block at work; a signal it has made

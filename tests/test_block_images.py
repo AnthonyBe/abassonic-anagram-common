@@ -543,7 +543,38 @@ with tempfile.TemporaryDirectory() as tmp:
              "signals() without VARIANTS")
     rejected(tmp, base + knobs_ok + signals_ok + draw3, "Precision art with a pedal frame's draw()")
     rejected(tmp, 'STYLE = "precision"\nTITLE = "x"\n' + knobs_ok + signals_ok + draw2, "Precision art without BODY")
-    rejected(tmp, 'TITLE = "x"\nBODY = (1, 2, 3)\n' + knobs_ok + signals_ok + draw3, "SIGNALS on the pedal frame")
+    own = write(tmp, "own_names.py", 'TITLE = "x"\nBODY = (1, 2, 3)\nSIGNALS = 5\n' + knobs_ok + 'def signals():\n    pass\n' + draw3)
+    check(not mbi.is_precision(mbi.load_art(own)), "without a STYLE, SIGNALS and signals() are the art's own names")
+
+    # --- the colour check on made-up images: each size and each variant is measured on its own
+    from types import SimpleNamespace
+    from PIL import ImageDraw
+
+    def display(size, left, right):
+        k = size / 800
+        im = Image.new("RGBA", (size, size), (2, 3, 4, 255))
+        for y, colour in ((200, left), (320, right)):
+            ImageDraw.Draw(im).rectangle([200 * k, (y - 6) * k, 600 * k, (y + 6) * k], fill=colour + (255,))
+        return im
+
+    cyan, red, amber, yellow = (81, 219, 250), (244, 51, 64), (254, 190, 126), (250, 225, 70)
+    points = {"left": (300, 200), "right": (300, 320)}
+    art = SimpleNamespace(SIGNALS=points)
+    good = {mbi.ON_800: display(800, cyan, red), mbi.ON_200: display(200, cyan, red)}
+    check(mbi.colour_problems(art, good) == [], "clear colours pass at both sizes")
+    bad = dict(good, **{mbi.ON_200: display(200, amber, yellow)})
+    found = mbi.colour_problems(art, bad)
+    check(found and all(name == mbi.ON_200 for name, _ in found), f"close colours at 200 px only are found there ({found})")
+    found = mbi.colour_problems(art, dict(good, **{mbi.ON_800: display(800, cyan, (30, 5, 8))}))
+    check(found and all(name == mbi.ON_800 and "right / background" in what for name, what in found),
+          f"a line too dark at 800 px only is found there ({found})")
+
+    art = SimpleNamespace(signals=lambda v: points, VARIANTS=["a", "b"], STATIC_VARIANT=0, SPRITE_BOX=(140, 116, 660, 556))
+    strip = Image.new("RGBA", (130 * 4, 110))
+    for i, pair in enumerate(((cyan, red), (amber, yellow))):
+        strip.paste(display(200, *pair).crop((35, 29, 165, 139)), (i * 130, 0))
+    found = mbi.colour_problems(art, dict(good, **{mbi.SPRITE: strip}))
+    check(found and all(name.endswith("variant 1") for name, _ in found), f"close colours in one variant are found there ({found})")
 
 print(f"block image tests: {checks} checks, {failures} failed")
 sys.exit(1 if failures else 0)

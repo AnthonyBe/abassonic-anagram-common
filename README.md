@@ -66,7 +66,7 @@ Block images, from the block's root:
 
 ```sh
 pip install -r common/requirements-images.txt      # once: about 430 MB, needs Python 3.13
-python3 common/tools/make_block_images.py --draft  # quick and rough, to try a picture out
+python3 common/tools/make_block_images.py --draft  # quick and rough, into build-draft/
 python3 common/tools/make_block_images.py          # reads tools/block_art.py, writes images/ (a few minutes)
 python3 common/tools/make_block_images.py --check  # writes nothing: do the images still match the art?
 ```

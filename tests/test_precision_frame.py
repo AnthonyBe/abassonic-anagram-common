@@ -78,9 +78,10 @@ with tempfile.TemporaryDirectory() as tmp:
     art = write(tmp, "art.py", ART)
     written = mbi.generate(art, tmp, draft=True)
     check(len(written) == 3, f"three files written ({written})")
-    on = Image.open(os.path.join(tmp, "images", "anagram-block-on.png"))
-    off = Image.open(os.path.join(tmp, "images", "anagram-block-off.png"))
-    big = Image.open(os.path.join(tmp, "images", "marketplace", "anagram-block-on-800.png"))
+    check(not os.path.exists(os.path.join(tmp, "images")), "a draft never touches images/")
+    on = Image.open(os.path.join(tmp, "build-draft", "anagram-block-on.png"))
+    off = Image.open(os.path.join(tmp, "build-draft", "anagram-block-off.png"))
+    big = Image.open(os.path.join(tmp, "build-draft", "marketplace", "anagram-block-on-800.png"))
     check(on.size == off.size == (200, 200) and big.size == (800, 800), "image sizes")
     check(big.getpixel((2, 2))[3] == 0, "the corner is transparent")
     check(big.getpixel((102, 400))[3] == 255 and big.getpixel((97, 400))[3] < 255, "the block is exactly 600 px wide")
@@ -102,7 +103,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check(all(abs(q - p * 0.31) <= 3 for p, q in zip(a, z)), f"the OFF enclosure is the ON one x 0.31 ({a} -> {z})")
 
     # --- the same art gives the same image, to within what --check allows; other art doesn't
-    first = open(os.path.join(tmp, "images", "anagram-block-on.png"), "rb").read()
+    first = open(os.path.join(tmp, "build-draft", "anagram-block-on.png"), "rb").read()
     found = mbi.compare(art, tmp, draft=True)
     check(found == [], f"--check accepts the images it has just made ({found})")
     found = mbi.compare(write(tmp, "moved.py", ART.replace('("ONE", 0.0)', '("ONE", 0.1)')), tmp, draft=True)
@@ -115,21 +116,29 @@ with tempfile.TemporaryDirectory() as tmp:
         check(False, "two signals of the same colour are rejected")
     except SystemExit as e:
         check("signal / guide" in str(e), f"two signals of the same colour are rejected ({e})")
-    check(open(os.path.join(tmp, "images", "anagram-block-on.png"), "rb").read() == first, "and the images are untouched")
+    check(open(os.path.join(tmp, "build-draft", "anagram-block-on.png"), "rb").read() == first, "and the images are untouched")
+
+    # --- a line that is clear at 800 px but too thin at the device's 200 px is caught too
+    try:
+        mbi.generate(write(tmp, "thin.py", ART.replace("12, kit.GREY)", "5.5, kit.GREY, 0.45)")), tmp, draft=True)
+        check(False, "a line too thin for 200 px is rejected")
+    except SystemExit as e:
+        check("anagram-block-on.png: guide / background" in str(e) and "800" not in str(e),
+              f"a line too thin for 200 px is rejected, for that size ({e})")
 
     # --- variants, four knobs
     written = mbi.generate(write(tmp, "variants.py", VARIANTS), tmp, draft=True)
     check("anagram-block-sprite.png" in written and "anagram-block-frames.png" in written, "both strips written")
-    sprite = Image.open(os.path.join(tmp, "images", "anagram-block-sprite.png"))
+    sprite = Image.open(os.path.join(tmp, "build-draft", "anagram-block-sprite.png"))
     check(sprite.size == (130 * 4, 110), f"the strip is 2 x 2 frames of 130 x 110 ({sprite.size})")
     frames = [sprite.crop((i * 130, 0, (i + 1) * 130, 110)) for i in range(4)]
-    on = Image.open(os.path.join(tmp, "images", "anagram-block-on.png"))
+    on = Image.open(os.path.join(tmp, "build-draft", "anagram-block-on.png"))
     check(frames[1].tobytes() == on.crop((35, 29, 165, 139)).tobytes(), "the static variant's frame is the fixed image")
     (r0, _, b0), (r1, _, b1) = rgb(frames[0], 65, 36), rgb(frames[1], 65, 36)
     check(b0 > r0 and r1 > b1, "the first variant is cyan, the second red")
 
     # Around SPRITE_BOX nothing may change from variant to variant, or a seam shows where the strip is laid over
-    kit = __import__("precision_frame").make_kit(mbi.Kit, True)
+    kit = __import__("precision_frame").make_kit(mbi.Kit, mbi.DISPLAY, True)
     other = kit.render(mbi.load_art(os.path.join(tmp, "variants.py")), True, 0).resize((200, 200), Image.BOX)
     edge = [(x, y) for x in range(26, 174) for y in (27, 28, 139, 140)] + [(x, y) for y in range(27, 141) for x in (33, 34, 165, 166)]
     worst = max(max(abs(p - q) for p, q in zip(on.getpixel(at)[:3], other.getpixel(at)[:3])) for at in edge)

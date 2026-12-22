@@ -29,10 +29,12 @@ glass display, turned knobs, the block name, the ABASSONIC line and an LED. The 
   draw(kit, on, variant), and signals(variant) can replace SIGNALS.
 
   Colour check: colours in SIGNALS must be easy to tell apart, and to see against the glass, for people with normal
-  vision and with each kind of colour blindness (tools/colour_vision.py). They are measured on the finished ON image
-  of every variant, and the tool stops without writing anything if a pair is too close.
+  vision and with each kind of colour blindness (tools/colour_vision.py). They are measured on the finished ON images,
+  both the 800-px one and the 200-px ones the device shows (every variant included), and the tool stops without
+  writing anything if a pair is too close.
 
-  --draft renders quickly and roughly, to try a picture out; the images in a repo are always made without it.
+  --draft renders quickly and roughly, to try a picture out. It writes to build-draft/ instead of images/, so a rough
+  render can't end up in a build.
 
 The pedal frame (common 0.3) is used when BODY is defined without a STYLE. It draws a pedal-style
 enclosure in the block's own colour: brushed metal, bevelled edge, corner screws, a row of knobs with their labels,
@@ -74,8 +76,8 @@ Usage (from the block repo root, with this repo as the common/ submodule):
 
     python3 common/tools/make_block_images.py --art tools/block_art.py
 
-With --check it writes nothing and only says whether the images in the repo still match the art and this tool (exit
-code 1 if not): run it after moving a block's common/ pin.
+With --check it writes nothing and only says whether the images in the repo still match the art and this tool, and pass
+the colour check themselves (exit code 1 if not): run it after moving a block's common/ pin.
 
 Outputs (relative to --project, default: the current folder):
   images/anagram-block-on.png                   200 x 200, ON   (goes in the LV2 bundle)
@@ -570,6 +572,9 @@ def is_pedal(art):
     return hasattr(art, "BODY")
 
 
+DISPLAY = (150, 127, 650, 389)     # the Precision frame's glass (x0, y0, x1, y1), in pixels of the 800-px image
+
+
 def is_precision(art):
     return getattr(art, "STYLE", None) == "precision"
 
@@ -634,14 +639,11 @@ def art_signals(art, variant):
 def validate_art(mod, path):
     if hasattr(mod, "STYLE") and not is_precision(mod):
         raise SystemExit(f"{path}: STYLE {mod.STYLE!r} isn't known; it is \"precision\", or left out")
-    if not is_precision(mod):
-        for name in ("SIGNALS", "signals"):
-            if hasattr(mod, name):
-                raise SystemExit(f"{path}: {name} needs the Precision frame (STYLE = \"precision\")")
-    elif not is_pedal(mod):
-        raise SystemExit(f"{path} must define BODY")
-    elif hasattr(mod, "SIGNALS") == hasattr(mod, "signals"):
-        raise SystemExit(f"{path} must define either SIGNALS or signals(variant), not both or neither")
+    if is_precision(mod):       # without a STYLE, SIGNALS and signals are the art file's own names, and are left alone
+        if not is_pedal(mod):
+            raise SystemExit(f"{path} must define BODY")
+        if hasattr(mod, "SIGNALS") == hasattr(mod, "signals"):
+            raise SystemExit(f"{path} must define either SIGNALS or signals(variant), not both or neither")
     if not is_pedal(mod):
         for name in ("TITLE", "CAPTION", "draw"):
             if not hasattr(mod, name):
@@ -692,7 +694,7 @@ def validate_art(mod, path):
                 raise SystemExit(f"{path}: {name} needs VARIANTS")
         if hasattr(mod, "knobs"):
             raise SystemExit(f"{path}: knobs(variant) needs VARIANTS; use KNOBS")
-        if hasattr(mod, "signals"):
+        if is_precision(mod) and hasattr(mod, "signals"):
             raise SystemExit(f"{path}: signals(variant) needs VARIANTS; use SIGNALS")
         if n_params != n_args:
             raise SystemExit(f"{path}: draw() takes ({args})")
@@ -708,15 +710,39 @@ def _sample(img, x, y, reach=2):
     return tuple(sorted(c)[len(c) // 2] for c in zip(*px))
 
 
-def check_colours(kit, img, signals, what=""):
-    """Measures the colours at the signals' points on a finished ON image and stops if any two are hard to tell apart,
-    or one is hard to see against the display, for any kind of vision."""
-    colours = {name: _sample(img, *p) for name, p in signals.items()}
-    background = _sample(img, kit.WINDOW[0] + 14, kit.WINDOW[1] + 14)
-    found = colour_vision.problems(colours, background)
-    if found:
-        raise SystemExit("colours too close together" + (f" in {what}" if what else "") + " (see DESIGN.md):\n  "
-                         + "\n  ".join(found))
+def _sample_small(img, x, y, background):
+    """The colour a thin line shows at 200 px: of the pixels around the point, the one that stands out most from the
+    background. The line is only two or so pixels wide there, and its edges are mixed with the background."""
+    img = img.convert("RGB")
+    px = [img.getpixel((int(x) + dx, int(y) + dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+    return max(px, key=lambda c: colour_vision.difference(c, background))
+
+
+ON_800, ON_200, OFF_200 = "marketplace/anagram-block-on-800.png", "anagram-block-on.png", "anagram-block-off.png"
+FRAMES, SPRITE = "anagram-block-frames.png", "anagram-block-sprite.png"
+
+
+def colour_problems(art, files):
+    """Measures the colours at the signals' points on the images as people get them: the 800-px Marketplace image, the
+    200-px one on the device and, with a sprite, each variant's frame laid over the 200-px image as the device does.
+    Returns [(image, problem)] where two are hard to tell apart, or one is hard to see against the display, for any kind
+    of vision. files: {name: image} as draw_images() returns them."""
+    static = art.STATIC_VARIANT if has_variants(art) else None
+    views = [(ON_800, files[ON_800], 1, static), (ON_200, files[ON_200], 4, static)]
+    if SPRITE in files:
+        x0, y0, x1, y1 = (c // 4 for c in art.SPRITE_BOX)
+        for i in range(len(art.VARIANTS)):
+            view = files[ON_200].copy()
+            view.paste(files[SPRITE].crop((i * (x1 - x0), 0, (i + 1) * (x1 - x0), y1 - y0)), (x0, y0))
+            views.append((f"{SPRITE}, variant {i}", view, 4, i))
+    found = []
+    for name, img, shrink, variant in views:
+        gx, gy = (DISPLAY[0] + 14) / shrink, (DISPLAY[1] + 14) / shrink
+        background = _sample(img, gx, gy, 1)
+        colours = {signal: _sample(img, x, y) if shrink == 1 else _sample_small(img, x / shrink, y / shrink, background)
+                   for signal, (x, y) in art_signals(art, variant).items()}
+        found += [(name, problem) for problem in colour_vision.problems(colours, background)]
+    return found
 
 
 def _warn(message):
@@ -805,7 +831,7 @@ def draw_images(art_path, draft=False):
     art = load_art(art_path)
     if is_precision(art):
         import precision_frame
-        kit = precision_frame.make_kit(Kit, draft)
+        kit = precision_frame.make_kit(Kit, DISPLAY, draft)
     else:
         kit = Kit()
 
@@ -814,13 +840,11 @@ def draw_images(art_path, draft=False):
     off800 = kit.render(art, False, static)
     for img in (on800, off800):
         kit.check_opaque(img)
-    if is_precision(art):
-        check_colours(kit, on800, art_signals(art, static))
     on200, off200 = on800.resize((200, 200), Image.BOX), off800.resize((200, 200), Image.BOX)
     files = {
-        "marketplace/anagram-block-on-800.png": on800,
-        "anagram-block-on.png": on200,
-        "anagram-block-off.png": off200,
+        ON_800: on800,
+        ON_200: on200,
+        OFF_200: off200,
     }
 
     with_strips = has_variants(art) and hasattr(art, "SPRITE_BOX")
@@ -839,16 +863,21 @@ def draw_images(art_path, draft=False):
                 else:
                     frame = kit.render(art, on, i)
                     kit.check_opaque(frame)
-                    if on and is_precision(art):
-                        check_colours(kit, frame, art_signals(art, i), f"variant {i}")
                     small = frame.resize((200, 200), Image.BOX)
                 sprite.paste(small.crop(box), ((state * n + i) * fw, 0))
-        files["anagram-block-frames.png"] = frames
-        files["anagram-block-sprite.png"] = sprite
+        files[FRAMES] = frames
+        files[SPRITE] = sprite
+    if is_precision(art):
+        found = colour_problems(art, files)
+        if found:
+            raise SystemExit("colours too close together (see DESIGN.md, Accessibility):\n  "
+                             + "\n  ".join(f"{name}: {problem}" for name, problem in found))
     return files, with_strips
 
 
-STRIPS = ("anagram-block-sprite.png", "anagram-block-frames.png")
+def image_folder(project, draft):
+    """images/, or for a draft build-draft/, so that a rough render can never end up in a build or a release"""
+    return os.path.join(project, "build-draft" if draft else "images")
 
 
 def generate(art_path, project, draft=False):
@@ -858,13 +887,13 @@ def generate(art_path, project, draft=False):
     Run one at a time for a given block: the tool is run by hand in the block's repo, and two runs writing the same
     images/ folder at once aren't guarded against."""
     files, with_strips = draw_images(art_path, draft)
-    out = os.path.join(project, "images")
+    out = image_folder(project, draft)
     os.makedirs(os.path.join(out, "marketplace"), exist_ok=True)
     _save_all({os.path.join(out, *name.split("/")): img for name, img in files.items()})
     if not with_strips:
         # Strips left over from a version of the art that had variants. They are not part of the bundle unless a
         # block's styling uses them, and the new images are already in place, so failing to delete one only warns.
-        for name in STRIPS:
+        for name in (SPRITE, FRAMES):
             path = os.path.join(out, name)
             try:
                 if os.path.exists(path):
@@ -878,14 +907,15 @@ TOLERANCE = 6      # levels out of 255: what --check allows for a rendered image
 
 
 def compare(art_path, project, draft=False):
-    """Draws the images again and compares them with the ones in the project: [(name, what differs)], empty if they
-    match. Drawn frames must match exactly. The Precision frame's denoiser never gives the very same bytes twice, so
+    """Draws the images again and compares them with the ones in the project: [(name, what is wrong)], empty if they
+    match and, for the Precision frame, the saved images themselves pass the colour check. Drawn frames must match exactly. The Precision frame's denoiser never gives the very same bytes twice, so
     there a difference of up to TOLERANCE levels in any pixel, far too small to see, counts as a match."""
     files, with_strips = draw_images(art_path, draft)
-    allowed = TOLERANCE if is_precision(load_art(art_path)) else 0
-    found = []
+    art, folder = load_art(art_path), image_folder(project, draft)
+    allowed = TOLERANCE if is_precision(art) else 0
+    found, saved = [], {}
     for name, img in files.items():
-        path = os.path.join(project, "images", *name.split("/"))
+        path = os.path.join(folder, *name.split("/"))
         if not os.path.exists(path):
             found.append((name, "is missing"))
             continue
@@ -894,12 +924,15 @@ def compare(art_path, project, draft=False):
         if old.size != img.size:
             found.append((name, f"is {old.size[0]} x {old.size[1]}, should be {img.size[0]} x {img.size[1]}"))
             continue
+        saved[name] = old
         worst = max(high for _, high in ImageChops.difference(old, img.convert("RGBA")).getextrema())
         if worst > allowed:
             found.append((name, f"differs by up to {worst} levels (allowed: {allowed})"))
     if not with_strips:
-        found += [(name, "is left over: the art has no variants") for name in STRIPS
-                  if os.path.exists(os.path.join(project, "images", name))]
+        found += [(name, "is left over: the art has no variants") for name in (SPRITE, FRAMES)
+                  if os.path.exists(os.path.join(folder, name))]
+    if is_precision(art) and len(saved) == len(files):
+        found += [(name, f"has colours too close together: {problem}") for name, problem in colour_problems(art, saved)]
     return found
 
 
@@ -909,18 +942,18 @@ def main(argv=None):
                     help="the block's picture (default: tools/block_art.py)")
     ap.add_argument("--project", default=".", help="the block repo root; images/ is written there (default: .)")
     ap.add_argument("--draft", action="store_true",
-                    help="Precision frame: render quickly and roughly, to try a picture out")
+                    help="Precision frame: render quickly and roughly into build-draft/, to try a picture out")
     ap.add_argument("--check", action="store_true",
                     help="write nothing: draw the images again and fail if the ones in images/ don't match")
     a = ap.parse_args(argv)
     if a.check:
         found = compare(a.art, a.project, a.draft)
         for name, what in found:
-            print(f"images/{name} {what}")
+            print(f"{name} {what}")
         print("the images don't match the art" if found else "the images match the art")
         return 1 if found else 0
     for p in generate(a.art, a.project, a.draft):
-        print("wrote images/" + p)
+        print(f"wrote {os.path.basename(image_folder(a.project, a.draft))}/{p}")
 
 
 if __name__ == "__main__":

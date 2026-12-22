@@ -12,11 +12,13 @@ design rule that the image tool enforces. The edge cases held over from 0.3.0 ar
   pedal with a dark glass display, modelled and lit in 3D with Blender. The block draws what the display shows with
   `kit.line()`, `kit.dot()` and `kit.letter()`, in amber, cyan, red and grey, each with one meaning.
 - **Colour check** (`tools/colour_vision.py`): the colours that carry meaning (`SIGNALS` in the art file) are measured on
-  the finished image, with normal vision and with protanopia, deuteranopia and tritanopia. The tool stops without writing
+  the finished images, at 800 px and at the device's 200 px (every variant included), with normal vision and with
+  protanopia, deuteranopia and tritanopia. The tool stops without writing
   anything if two are too close or one is hard to see against the glass.
 - `--check`: draws the images again and says whether the ones in the repo still match, without writing. For rendered
-  images it allows a few levels of difference, because Blender's denoiser never gives the very same bytes twice.
-- `--draft`: a quick, rough render to try a picture out.
+  images it allows a few levels of difference, because Blender's denoiser never gives the very same bytes twice, and it
+  runs the colour check on the saved images as well.
+- `--draft`: a quick, rough render to try a picture out, written to `build-draft/` so that it can't end up in a build.
 - `requirements-images.txt`: Blender's Python module (pinned), OpenEXR and Pillow. Only for making Precision images.
 - `DESIGN.md`: the Precision frame's standards, and the accessibility rule.
 - Tests: `abassonic_colour_vision` and `abassonic_precision_frame` (skipped where Blender isn't installed).

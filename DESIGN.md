@@ -128,7 +128,8 @@ About 1 man in 12 and 1 woman in 200 is colour-blind, so a block image has to wo
 - **Colours that carry meaning must stay distinct for everyone**: normal vision, protanopia, deuteranopia and
   tritanopia. Any two signals in a picture differ by at least **15** (CIEDE2000), and each has at least **3:1** contrast
   against the glass (WCAG 2.1, 1.4.11). The art file lists them (`SIGNALS`), and `make_block_images.py` measures them on
-  the finished image and stops if a pair fails (`tools/colour_vision.py`).
+  the finished images, at 800 px **and at the 200 px the Anagram shows**, where thin lines come out dimmer. It stops if
+  a pair fails (`tools/colour_vision.py`), and `--check` measures the saved images the same way.
 - **Colour is never the only clue**: position, a letter (L, R) or brightness says the same thing.
 - **ON and OFF differ in brightness**, not only in colour.
 - The 15 is our own choice, there being no standard for it: on these thin glowing lines it is where two colours stop
