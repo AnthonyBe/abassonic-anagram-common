@@ -10,6 +10,7 @@ SPDX-License-Identifier: ISC
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 
@@ -376,32 +377,76 @@ with tempfile.TemporaryDirectory() as tmp:
     for f in kept:
         real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
 
-    # --- Ctrl-C right after a file is set aside: its previous version is never deleted
+    # --- Ctrl-C while a rollback warning is written: the rollback still carries on, then passes the interruption on
     before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
 
-    def interrupt_after_set_aside(src, dst):
-        result = real_replace(src, dst)
-        if str(src).endswith("anagram-block-frames.png") and str(dst).endswith(".previous"):
+    class InterruptedStderr:
+        def write(self, _):
             raise KeyboardInterrupt
-        return result
 
-    os.replace = interrupt_after_set_aside
+        def flush(self):
+            pass
+
+    os.replace = failing_replace_and_restore
     try:
-        with contextlib.redirect_stderr(io.StringIO()):
+        with contextlib.redirect_stderr(InterruptedStderr()):
             mbi.generate(vart2, out2)
-        check(False, "Ctrl-C after a set-aside: the tool stops")
+        check(False, "Ctrl-C in a warning: the tool stops")
     except KeyboardInterrupt:
-        check(True, "Ctrl-C after a set-aside: the tool stops")
+        check(True, "Ctrl-C in a warning: the interruption is passed on")
+    except OSError:
+        check(False, "Ctrl-C in a warning: the interruption is passed on")
     finally:
         os.replace = real_replace
-    images = os.path.join(out2, "images")
-    frames_now = os.path.join(images, "anagram-block-frames.png")
-    kept = [f for f in os.listdir(images) if f.endswith(".previous")]
-    survived = (os.path.exists(frames_now) and open(frames_now, "rb").read() == before["anagram-block-frames.png"]) or \
-        any(open(os.path.join(images, f), "rb").read() == before["anagram-block-frames.png"] for f in kept)
-    check(survived, "Ctrl-C after a set-aside: the background strip's previous version still exists")
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(all(before[n] == after[n] for n in others), "Ctrl-C in a warning: every other image is still put back")
+    kept = [f for f in os.listdir(os.path.join(out2, "images")) if f.endswith(".previous")]
+    check(len(kept) == 1, f"Ctrl-C in a warning: the one that couldn't be put back is still kept ({kept})")
     for f in kept:
-        real_replace(os.path.join(images, f), frames_now)
+        real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
+
+    # --- Ctrl-C while a previous version is being copied aside, half-way or just after: nothing changes or is left
+    real_copy = shutil.copy2
+    for half in (True, False):
+        before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+
+        def interrupted_copy(src, dst, half=half):
+            if str(src).endswith("anagram-block-frames.png"):
+                with open(src, "rb") as f, open(dst, "wb") as g:
+                    g.write(f.read(100) if half else f.read())
+                raise KeyboardInterrupt
+            return real_copy(src, dst)
+
+        shutil.copy2 = interrupted_copy
+        when = "Ctrl-C half-way through a copy" if half else "Ctrl-C right after a copy"
+        try:
+            mbi.generate(vart2, out2)
+            check(False, f"{when}: the tool stops")
+        except KeyboardInterrupt:
+            check(True, f"{when}: the tool stops")
+        finally:
+            shutil.copy2 = real_copy
+        after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+        check(before == after, f"{when}: every image is as it was")
+        left = [f for d in ("", "marketplace") for f in os.listdir(os.path.join(out2, "images", d)) if f.startswith("tmp")]
+        check(not left, f"{when}: no temporary files left ({left})")
+
+    # --- an image is never missing from its place while it is replaced (a build may be copying it)
+    missing = []
+
+    def watching(real):
+        def call(src, dst):
+            result = real(src, dst)
+            missing.extend(n for n in names if not os.path.exists(os.path.join(out2, "images", n)))
+            return result
+        return call
+
+    os.replace, shutil.copy2 = watching(real_replace), watching(real_copy)
+    try:
+        mbi.generate(vart2, out2)
+    finally:
+        os.replace, shutil.copy2 = real_replace, real_copy
+    check(not missing, f"no image is ever missing while the images are replaced ({missing})")
 
     # --- failing to delete a stale strip only warns: the new images are already in place
     write(tmp, "variant_art2.py", VARIANT_ART)
@@ -456,6 +501,96 @@ with tempfile.TemporaryDirectory() as tmp:
     rejected(tmp, base + 'VARIANTS = ["a", "b"]\ndef knobs(v):\n    return [("A", v, 1)]\n' + draw4,
              "knobs() giving a bad knob for one variant")
     rejected(tmp, 'TITLE = "x"\nCAPTION = "y"\nKNOBS = [("A", 0.5)]\n' + draw3, "KNOBS on the legacy frame")
+
+    # --- --check: compares without writing
+    out3 = os.path.join(tmp, "p3")
+    vart3 = write(tmp, "variant_art3.py", VARIANT_ART)
+    check(len(mbi.compare(vart3, out3)) == 5 and not os.path.exists(out3), "--check: missing images are reported, none written")
+    mbi.generate(vart3, out3)
+    check(mbi.compare(vart3, out3) == [], "--check: freshly drawn images match")
+    one = os.path.join(out3, "images", "anagram-block-off.png")
+    with Image.open(one) as im:
+        touched = im.convert("RGBA")
+    r, g, b, a = touched.getpixel((100, 100))
+    touched.putpixel((100, 100), (r + 1, g, b, a))
+    touched.save(one)
+    check([n for n, _ in mbi.compare(vart3, out3)] == ["anagram-block-off.png"], "--check: one level in one pixel is noticed")
+    with contextlib.redirect_stdout(io.StringIO()):
+        check(mbi.main(["--check", "--art", vart3, "--project", out3]) == 1, "--check: exit code 1 when they differ")
+        mbi.generate(vart3, out3)
+        check(not mbi.main(["--check", "--art", vart3, "--project", out3]), "--check: exit code 0 when they match")
+    found = mbi.compare(write(tmp, "variant_art3.py", PEDAL), out3)
+    check(sum("left over" in what for _, what in found) == 2, f"--check: left-over strips are reported ({found})")
+
+    # --- Precision art files that must be rejected (checked before Blender is needed)
+    base = 'STYLE = "precision"\nTITLE = "x"\nBODY = (1, 2, 3)\n'
+    signals_ok = 'SIGNALS = {"a": (300, 300)}\n'
+    draw2 = 'def draw(kit, on):\n    pass\n'
+    draw3v = 'def draw(kit, on, variant):\n    pass\n'
+    good = write(tmp, "precision_ok.py", base + knobs_ok + signals_ok + draw2)
+    check(mbi.is_precision(mbi.load_art(good)), "a good Precision art file loads")
+    good = write(tmp, "precision_ok2.py", base + 'VARIANTS = ["a", "b"]\ndef knobs(v):\n    return [("A", v, 2)]\n'
+                 'def signals(v):\n    return {"a": (300 + v, 300)}\n' + draw3v)
+    check(mbi.art_signals(mbi.load_art(good), 1) == {"a": (301, 300)}, "signals(variant) is used")
+    rejected(tmp, base.replace("precision", "shiny") + knobs_ok + signals_ok + draw2, "an unknown STYLE")
+    rejected(tmp, base + knobs_ok + draw2, "Precision art without SIGNALS")
+    rejected(tmp, base + knobs_ok + "SIGNALS = {}\n" + draw2, "empty SIGNALS")
+    rejected(tmp, base + knobs_ok + 'SIGNALS = {"a": (20, 300)}\n' + draw2, "a signal's point outside the block")
+    rejected(tmp, base + knobs_ok + 'SIGNALS = {"a": 300}\n' + draw2, "a signal that isn't a point")
+    rejected(tmp, base + knobs_ok + signals_ok + 'def signals(v):\n    return SIGNALS\n' + draw2,
+             "both SIGNALS and signals()")
+    rejected(tmp, base + knobs_ok + 'def signals(v):\n    return {"a": (300, 300)}\n' + draw2,
+             "signals() without VARIANTS")
+    rejected(tmp, base + knobs_ok + signals_ok + draw3, "Precision art with a pedal frame's draw()")
+    rejected(tmp, 'STYLE = "precision"\nTITLE = "x"\n' + knobs_ok + signals_ok + draw2, "Precision art without BODY")
+    own = write(tmp, "own_names.py", 'TITLE = "x"\nBODY = (1, 2, 3)\nSIGNALS = 5\n' + knobs_ok + 'def signals():\n    pass\n' + draw3)
+    check(not mbi.is_precision(mbi.load_art(own)), "without a STYLE, SIGNALS and signals() are the art's own names")
+
+    # --- the colour check on made-up images: each size and each variant is measured on its own
+    from types import SimpleNamespace
+    from PIL import ImageDraw
+
+    def display(size, left, right):
+        k = size / 800
+        im = Image.new("RGBA", (size, size), (2, 3, 4, 255))
+        for y, colour in ((200, left), (320, right)):
+            ImageDraw.Draw(im).rectangle([200 * k, (y - 6) * k, 600 * k, (y + 6) * k], fill=colour + (255,))
+        return im
+
+    cyan, red, amber, yellow = (81, 219, 250), (244, 51, 64), (254, 190, 126), (250, 225, 70)
+    points = {"left": (300, 200), "right": (300, 320)}
+    art = SimpleNamespace(SIGNALS=points)
+    good = {mbi.ON_800: display(800, cyan, red), mbi.ON_200: display(200, cyan, red)}
+    check(mbi.colour_problems(art, good) == [], "clear colours pass at both sizes")
+    bad = dict(good, **{mbi.ON_200: display(200, amber, yellow)})
+    found = mbi.colour_problems(art, bad)
+    check(found and all(name == mbi.ON_200 for name, _ in found), f"close colours at 200 px only are found there ({found})")
+    found = mbi.colour_problems(art, dict(good, **{mbi.ON_800: display(800, cyan, (30, 5, 8))}))
+    check(found and all(name == mbi.ON_800 and "right / background" in what for name, what in found),
+          f"a line too dark at 800 px only is found there ({found})")
+
+    art = SimpleNamespace(signals=lambda v: points, VARIANTS=["a", "b"], STATIC_VARIANT=0, SPRITE_BOX=(140, 116, 660, 556))
+    strip = Image.new("RGBA", (130 * 4, 110))
+    for i, pair in enumerate(((cyan, red), (amber, yellow))):
+        strip.paste(display(200, *pair).crop((35, 29, 165, 139)), (i * 130, 0))
+    def background(img):
+        both = Image.new("RGBA", (400, 200))
+        both.paste(img, (0, 0))
+        return both
+
+    found = mbi.colour_problems(art, dict(good, **{mbi.SPRITE: strip, mbi.FRAMES: background(good[mbi.ON_200])}))
+    check(found and all(name.endswith("variant 1") for name, _ in found), f"close colours in one variant are found there ({found})")
+
+    # a signal outside SPRITE_BOX is measured on the background strip, which is what the device shows there
+    art = SimpleNamespace(signals=lambda v: points, VARIANTS=["a", "b"], STATIC_VARIANT=0, SPRITE_BOX=(140, 116, 660, 260))
+    strip = Image.new("RGBA", (130 * 4, 36))
+    for i in range(2):
+        strip.paste(display(200, cyan, red).crop((35, 29, 165, 65)), (i * 130, 0))
+    fine = dict(good, **{mbi.SPRITE: strip, mbi.FRAMES: background(good[mbi.ON_200])})
+    check(mbi.colour_problems(art, fine) == [], "a clear background strip passes")
+    found = mbi.colour_problems(art, dict(fine, **{mbi.FRAMES: background(display(200, cyan, (30, 5, 8)))}))
+    check(found and all("variant" in name and "right" in what for name, what in found),
+          f"a line too dark in the background strip only is found ({found})")
 
 print(f"block image tests: {checks} checks, {failures} failed")
 sys.exit(1 if failures else 0)

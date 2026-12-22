@@ -12,7 +12,9 @@
 - CodeRabbit doesn't review this repo by itself (fewer than 10 stars): after opening a PR, and after pushing fixes,
   comment `@coderabbitai review` on it (Anthony has agreed to this).
 - Before releasing, check every block still builds the same: the TTL patches give the same TTL, and
-  `make_block_images.py` gives pixel-identical images, unless the change is meant to alter them.
+  `python3 common/tools/make_block_images.py --check` passes in each block, unless the change is meant to alter them.
+- Accessibility is a design rule: colours that carry meaning in a block image must pass the tool's colour-blindness
+  check. Change the colours if it fails, never the limits.
 - `DESIGN.md` is the brand guide. Changing a rule there is a decision for Anthony, not a tidy-up.
 - **Australian English** in all documentation, code comments and user-facing text (colour, behaviour, licence as the
   noun, centre, -ise endings, analyse, labelled, artefact, grey). Names that aren't ours stay as they are: code

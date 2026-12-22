@@ -21,3 +21,5 @@
   noun, centre, -ise endings, analyse, labelled, artefact, grey). Names that aren't ours stay as they are: code
   identifiers and APIs (DPF's `Color`, `doap:license`), file names (`license.ttl`, `LICENSE`), proper names (SIL Open
   Font License) and quoted text.
+- Block images: `python3 common/tools/make_block_images.py` (needs `common/requirements-images.txt`). Colours that carry
+  meaning must pass its colour-blindness check: change the colours if it fails, never the limits.

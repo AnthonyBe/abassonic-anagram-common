@@ -16,8 +16,8 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
 
 1. Make and test the change: `cmake -S . -B build && cmake --build build && (cd build && ctest)` runs the TTL patch
    tests and the block image tests.
-2. Check each block against the change (build the LV2, run `tools/validate-lv2.sh`, regenerate the images) with the
-   block's `common/` pointing at the new commit. The output must be unchanged unless the change is meant to alter it.
+2. Check each block against the change with the block's `common/` pointing at the new commit: build the LV2, run
+   `common/tools/validate-lv2.sh`, and run `python3 common/tools/make_block_images.py --check`. The output must be unchanged unless the change is meant to alter it.
 3. Bump `VERSION`.
 4. Add an entry at the top of `CHANGELOG.md`: version, date, what changed, and what a block must do to adopt it.
 5. Commit on a branch named `release/vX.Y.Z`, with the version first in the commit message (e.g.
