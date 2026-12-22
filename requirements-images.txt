@@ -1,0 +1,7 @@
+# Only for making block images in the Precision style (tools/make_block_images.py), never for building a block.
+# bpy is Blender as a Python module: about 430 MB, and each version needs one particular Python (bpy 5.3 needs 3.13).
+# Blender is GPL software; the images it renders are ours, and nothing of it goes into a block.
+# It is pinned because another version can shade or tone-map slightly differently.
+bpy==5.3.1
+OpenEXR>=3.3
+Pillow>=10

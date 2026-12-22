@@ -17,4 +17,9 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
   add_test(NAME abassonic_block_images
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_block_images.py)
+  add_test(NAME abassonic_colour_vision
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_colour_vision.py)
+  add_test(NAME abassonic_precision_frame
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_precision_frame.py)
+  set_tests_properties(abassonic_precision_frame PROPERTIES SKIP_RETURN_CODE 77)   # no Blender installed
 endif()

@@ -2,6 +2,38 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.4.0 - 2026-12-22
+
+New block-image style: the Precision frame, chosen by Anthony from five 3D-rendered directions. Accessibility becomes a
+design rule that the image tool enforces. The edge cases held over from 0.3.0 are fixed.
+
+### Added
+- The **Precision frame** (`STYLE = "precision"` in a block's art file, `tools/precision_frame.py`): an anodised aluminium
+  pedal with a dark glass display, modelled and lit in 3D with Blender. The block draws what the display shows with
+  `kit.line()`, `kit.dot()` and `kit.letter()`, in amber, cyan, red and grey, each with one meaning.
+- **Colour check** (`tools/colour_vision.py`): the colours that carry meaning (`SIGNALS` in the art file) are measured on
+  the finished image, with normal vision and with protanopia, deuteranopia and tritanopia. The tool stops without writing
+  anything if two are too close or one is hard to see against the glass.
+- `--check`: draws the images again and says whether the ones in the repo still match, without writing. For rendered
+  images it allows a few levels of difference, because Blender's denoiser never gives the very same bytes twice.
+- `--draft`: a quick, rough render to try a picture out.
+- `requirements-images.txt`: Blender's Python module (pinned), OpenEXR and Pillow. Only for making Precision images.
+- `DESIGN.md`: the Precision frame's standards, and the accessibility rule.
+- Tests: `abassonic_colour_vision` and `abassonic_precision_frame` (skipped where Blender isn't installed).
+
+### Fixed
+Edge cases when a run of the image tool is interrupted ([#5](https://github.com/AnthonyBe/abassonic-anagram-common/issues/5)):
+- An image is never missing from its place while it is replaced: its previous version is copied aside, not moved.
+- Ctrl-C right after a previous version is put aside no longer leaves a file behind.
+- Ctrl-C while a rollback warning is written no longer stops the rollback.
+
+### Unchanged
+- Art files without a `STYLE` get the pedal or legacy frame, pixel for pixel, and still only need Pillow.
+
+### For the blocks
+- To adopt the Precision frame: move `common/` to v0.4.0, rewrite `tools/block_art.py` with `STYLE`, `SIGNALS` and
+  `draw(kit, on)`, regenerate the images. A release of the block.
+
 ## 0.3.0 - 2026-12-18
 
 New block-image style: the pedal frame, chosen by Anthony after looking at the Darkglass, Dirty Boys Audio and Box of

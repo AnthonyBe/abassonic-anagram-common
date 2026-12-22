@@ -2,9 +2,39 @@
 """Generates an ABassonic block's Anagram block images, following Darkglass's BLOCK-IMAGES.md guidelines.
 
 Every ABassonic block shares the same frame; each block only describes its own picture, in a small Python file (by
-convention tools/block_art.py in the block repo). There are two frames:
+convention tools/block_art.py in the block repo). There are three frames:
 
-The pedal frame (the ABassonic standard since common 0.3.0) is chosen by defining BODY. It draws a pedal-style
+The Precision frame (the ABassonic standard since common 0.4.0) is chosen with STYLE = "precision". It is modelled and
+lit in 3D with Blender (tools/precision_frame.py): an anodised aluminium pedal in the block's own colour, with a dark
+glass display, turned knobs, the block name, the ABASSONIC line and an LED. The block draws only what the display shows:
+
+    STYLE = "precision"
+    TITLE = "Monofy"                      # the block name
+    BODY = (95, 58, 124)                  # the anodising's colour, RGB
+    KNOBS = [                             # 1 to 4 knobs, left to right, as the block's default settings
+        ("MODE", 3, 6),                   #   a selector: label, position (0-based), number of positions
+        ("WIDTH", 1.0),                   #   a knob: label, position from 0.0 (fully left) to 1.0 (fully right)
+        ("LEVEL", 0.667),
+    ]
+    SIGNALS = {                           # a point on each thing the picture tells apart by colour, for the check below
+        "left input": (190, 202), "right input": (190, 314), "output": (610, 202),
+    }
+
+    def draw(kit, on):
+        '''Draw the display's picture with kit.line(), kit.dot() and kit.letter(), inside kit.WINDOW, in pixels of the
+        800-px image. The colours are kit.AMBER, kit.CYAN, kit.RED and kit.GREY (DESIGN.md says what each means).
+        The kit switches everything off by itself in the OFF image.'''
+
+  VARIANTS, STATIC_VARIANT, SPRITE_BOX and knobs(variant) work as for the pedal frame; draw() is then
+  draw(kit, on, variant), and signals(variant) can replace SIGNALS.
+
+  Colour check: colours in SIGNALS must be easy to tell apart, and to see against the glass, for people with normal
+  vision and with each kind of colour blindness (tools/colour_vision.py). They are measured on the finished ON image
+  of every variant, and the tool stops without writing anything if a pair is too close.
+
+  --draft renders quickly and roughly, to try a picture out; the images in a repo are always made without it.
+
+The pedal frame (common 0.3) is used when BODY is defined without a STYLE. It draws a pedal-style
 enclosure in the block's own colour: brushed metal, bevelled edge, corner screws, a row of knobs with their labels,
 a recessed window, an LED, the block name and the ABASSONIC line. The block draws only what is in the window:
 
@@ -44,6 +74,9 @@ Usage (from the block repo root, with this repo as the common/ submodule):
 
     python3 common/tools/make_block_images.py --art tools/block_art.py
 
+With --check it writes nothing and only says whether the images in the repo still match the art and this tool (exit
+code 1 if not): run it after moving a block's common/ pin.
+
 Outputs (relative to --project, default: the current folder):
   images/anagram-block-on.png                   200 x 200, ON   (goes in the LV2 bundle)
   images/anagram-block-off.png                  200 x 200, OFF  (goes in the LV2 bundle)
@@ -68,6 +101,7 @@ Guidelines applied (Plugin-Dev-Setup BLOCK-IMAGES.md, 2026-11-21):
     "plus darker" / "linear burn" mode, which multiplies the block's colours by 0.31
 
 Requires Pillow:  pip install pillow
+The Precision frame also needs Blender's Python module and OpenEXR:  pip install -r common/requirements-images.txt
 
 SPDX-License-Identifier: ISC
 """
@@ -77,12 +111,16 @@ import inspect
 import math
 import os
 import random
+import shutil
 import stat
 import sys
 import tempfile
 import types
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import colour_vision  # noqa: E402  (this folder's own module)
 
 COMMON = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
@@ -532,6 +570,10 @@ def is_pedal(art):
     return hasattr(art, "BODY")
 
 
+def is_precision(art):
+    return getattr(art, "STYLE", None) == "precision"
+
+
 def has_variants(art):
     return hasattr(art, "VARIANTS")
 
@@ -574,7 +616,32 @@ def load_art(path):
     return mod
 
 
+def _check_signals(path, signals, where):
+    k = Kit()
+    if not isinstance(signals, dict) or not signals:
+        raise SystemExit(f"{path}: {where} must be a dict of name: (x, y), with at least one entry")
+    for name, p in signals.items():
+        if (not isinstance(name, str) or not name or not isinstance(p, (list, tuple)) or len(p) != 2
+                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in p)
+                or not (k.BLOCK_X <= p[0] <= k.BLOCK_X + k.BLOCK_W and k.BLOCK_Y <= p[1] <= k.BLOCK_Y + k.BLOCK_H)):
+            raise SystemExit(f"{path}: {where}: {name!r}: {p!r} must be a point (x, y) on the block")
+
+
+def art_signals(art, variant):
+    return art.signals(variant) if hasattr(art, "signals") else art.SIGNALS
+
+
 def validate_art(mod, path):
+    if hasattr(mod, "STYLE") and not is_precision(mod):
+        raise SystemExit(f"{path}: STYLE {mod.STYLE!r} isn't known; it is \"precision\", or left out")
+    if not is_precision(mod):
+        for name in ("SIGNALS", "signals"):
+            if hasattr(mod, name):
+                raise SystemExit(f"{path}: {name} needs the Precision frame (STYLE = \"precision\")")
+    elif not is_pedal(mod):
+        raise SystemExit(f"{path} must define BODY")
+    elif hasattr(mod, "SIGNALS") == hasattr(mod, "signals"):
+        raise SystemExit(f"{path} must define either SIGNALS or signals(variant), not both or neither")
     if not is_pedal(mod):
         for name in ("TITLE", "CAPTION", "draw"):
             if not hasattr(mod, name):
@@ -595,6 +662,8 @@ def validate_art(mod, path):
         raise SystemExit(f"{path} must define either KNOBS or knobs(variant), not both or neither")
 
     n_params = len(inspect.signature(mod.draw).parameters)
+    args = "kit, on" if is_precision(mod) else "kit, img, on"
+    n_args = args.count(",") + 1
     if has_variants(mod):
         v = mod.VARIANTS
         if not isinstance(v, (list, tuple)) or not 2 <= len(v) <= 32:
@@ -603,10 +672,12 @@ def validate_art(mod, path):
         if isinstance(st, bool) or not isinstance(st, int) or not 0 <= st < len(v):
             raise SystemExit(f"{path}: STATIC_VARIANT must be the index of one of the VARIANTS")
         mod.STATIC_VARIANT = st
-        if n_params != 4:
-            raise SystemExit(f"{path}: with VARIANTS, draw() takes (kit, img, on, variant)")
+        if n_params != n_args + 1:
+            raise SystemExit(f"{path}: with VARIANTS, draw() takes ({args}, variant)")
         for i in range(len(v)):
             _check_knobs(path, art_knobs(mod, i), f"knobs for variant {i}")
+            if is_precision(mod):
+                _check_signals(path, art_signals(mod, i), f"signals for variant {i}")
         if hasattr(mod, "SPRITE_BOX"):
             b = mod.SPRITE_BOX
             k = Kit()
@@ -621,9 +692,31 @@ def validate_art(mod, path):
                 raise SystemExit(f"{path}: {name} needs VARIANTS")
         if hasattr(mod, "knobs"):
             raise SystemExit(f"{path}: knobs(variant) needs VARIANTS; use KNOBS")
-        if n_params != 3:
-            raise SystemExit(f"{path}: draw() takes (kit, img, on)")
+        if hasattr(mod, "signals"):
+            raise SystemExit(f"{path}: signals(variant) needs VARIANTS; use SIGNALS")
+        if n_params != n_args:
+            raise SystemExit(f"{path}: draw() takes ({args})")
         _check_knobs(path, mod.KNOBS, "KNOBS")
+        if is_precision(mod):
+            _check_signals(path, mod.SIGNALS, "SIGNALS")
+
+
+def _sample(img, x, y, reach=2):
+    """the middle value of each channel in a small square around a point, so that one odd pixel doesn't decide"""
+    img = img.convert("RGB")
+    px = [img.getpixel((int(x) + dx, int(y) + dy)) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)]
+    return tuple(sorted(c)[len(c) // 2] for c in zip(*px))
+
+
+def check_colours(kit, img, signals, what=""):
+    """Measures the colours at the signals' points on a finished ON image and stops if any two are hard to tell apart,
+    or one is hard to see against the display, for any kind of vision."""
+    colours = {name: _sample(img, *p) for name, p in signals.items()}
+    background = _sample(img, kit.WINDOW[0] + 14, kit.WINDOW[1] + 14)
+    found = colour_vision.problems(colours, background)
+    if found:
+        raise SystemExit("colours too close together" + (f" in {what}" if what else "") + " (see DESIGN.md):\n  "
+                         + "\n  ".join(found))
 
 
 def _warn(message):
@@ -639,16 +732,17 @@ def _save_all(files):
 
     Each image is written to a temporary file next to its target first, with the target's current permissions (or
     the usual ones for a new file, rather than the owner-only ones of a temporary file). Only then are the targets
-    replaced, each one's previous file kept aside (<temporary file>.previous) until all are in place.
+    replaced, after a copy of each one's previous version has been put aside (<temporary file>.previous). Replacing is
+    a single step, so an image is never missing from its place, not even for a moment.
 
     If anything fails or is interrupted (Ctrl-C included), every file already replaced is put back; the rollback
     carries on past a file it can't put back and passes an interruption on once it has finished. A previous file is
-    only ever deleted after every target is in place: on any failure, whatever wasn't put back stays on disk beside
-    its target (a warning says where), so an image can't be lost."""
+    only ever deleted once every target is in place or its target is untouched: on any failure, whatever wasn't put
+    back stays on disk beside its target (a warning says where), so an image can't be lost."""
     mask = os.umask(0)
     os.umask(mask)
     staged = []    # (temporary file, target)
-    done = []      # (target, its previous file moved aside, or None if it is new)
+    done = []      # (target, the copy of its previous version, or None if it is new), noted before it is replaced
     try:
         for path, img in files.items():
             fd, tmp = tempfile.mkstemp(suffix=".png", dir=os.path.dirname(path))
@@ -662,7 +756,7 @@ def _save_all(files):
                 previous = None
                 if os.path.exists(path):
                     previous = tmp + ".previous"
-                    os.replace(path, previous)
+                    shutil.copy2(path, previous)
                 done.append((path, previous))
                 os.replace(tmp, path)
         except BaseException:
@@ -677,10 +771,13 @@ def _save_all(files):
                 except BaseException as e:   # an OSError, or Ctrl-C: carry on with the others either way
                     if not isinstance(e, Exception):
                         interrupted = interrupted or e
-                    if previous is not None:
-                        _warn(f"couldn't put back {path}; its previous version is kept as {previous}")
-                    else:
-                        _warn(f"couldn't remove the new {path}")
+                    try:
+                        if previous is not None:
+                            _warn(f"couldn't put back {path}; its previous version is kept as {previous}")
+                        else:
+                            _warn(f"couldn't remove the new {path}")
+                    except BaseException as again:   # Ctrl-C while the warning is written
+                        interrupted = interrupted or again
             if interrupted is not None:
                 raise interrupted
             raise
@@ -691,40 +788,41 @@ def _save_all(files):
                 except OSError as e:
                     _warn(f"couldn't delete {previous} ({e.strerror})")
     finally:
-        # Temporary files only. A previous file still here after a failure is the only copy of that image.
+        # Temporary files, and a copy whose target was never replaced (interrupted while copying). Any other previous
+        # file still here after a failure is the only copy of that image.
+        noted = {previous for _, previous in done}
         for tmp, _ in staged:
-            if os.path.exists(tmp):
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
+            for leftover in (tmp, tmp + ".previous"):
+                if leftover not in noted and os.path.exists(leftover):
+                    try:
+                        os.remove(leftover)
+                    except OSError:
+                        pass
 
 
-def generate(art_path, project):
-    """Draws and checks every image first, then writes them all together, so a failure leaves the previous images
-    as they were (in particular the background and sprite strips, which must match each other).
-
-    Run one at a time for a given block: the tool is run by hand in the block's repo, and two runs writing the same
-    images/ folder at once aren't guarded against."""
-    kit = Kit()
+def draw_images(art_path, draft=False):
+    """Draws and checks all of a block's images: ({path under images/: image}, whether they include the two strips)"""
     art = load_art(art_path)
-    out = os.path.join(project, "images")
-    os.makedirs(os.path.join(out, "marketplace"), exist_ok=True)
+    if is_precision(art):
+        import precision_frame
+        kit = precision_frame.make_kit(Kit, draft)
+    else:
+        kit = Kit()
 
     static = art.STATIC_VARIANT if has_variants(art) else None
     on800 = kit.render(art, True, static)
     off800 = kit.render(art, False, static)
     for img in (on800, off800):
         kit.check_opaque(img)
+    if is_precision(art):
+        check_colours(kit, on800, art_signals(art, static))
     on200, off200 = on800.resize((200, 200), Image.BOX), off800.resize((200, 200), Image.BOX)
     files = {
-        os.path.join(out, "marketplace", "anagram-block-on-800.png"): on800,
-        os.path.join(out, "anagram-block-on.png"): on200,
-        os.path.join(out, "anagram-block-off.png"): off200,
+        "marketplace/anagram-block-on-800.png": on800,
+        "anagram-block-on.png": on200,
+        "anagram-block-off.png": off200,
     }
 
-    sprite_path = os.path.join(out, "anagram-block-sprite.png")
-    frames_path = os.path.join(out, "anagram-block-frames.png")
     with_strips = has_variants(art) and hasattr(art, "SPRITE_BOX")
     if with_strips:
         frames = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
@@ -741,22 +839,68 @@ def generate(art_path, project):
                 else:
                     frame = kit.render(art, on, i)
                     kit.check_opaque(frame)
+                    if on and is_precision(art):
+                        check_colours(kit, frame, art_signals(art, i), f"variant {i}")
                     small = frame.resize((200, 200), Image.BOX)
                 sprite.paste(small.crop(box), ((state * n + i) * fw, 0))
-        files[frames_path] = frames
-        files[sprite_path] = sprite
+        files["anagram-block-frames.png"] = frames
+        files["anagram-block-sprite.png"] = sprite
+    return files, with_strips
 
-    _save_all(files)
+
+STRIPS = ("anagram-block-sprite.png", "anagram-block-frames.png")
+
+
+def generate(art_path, project, draft=False):
+    """Draws and checks every image first, then writes them all together, so a failure leaves the previous images
+    as they were (in particular the background and sprite strips, which must match each other).
+
+    Run one at a time for a given block: the tool is run by hand in the block's repo, and two runs writing the same
+    images/ folder at once aren't guarded against."""
+    files, with_strips = draw_images(art_path, draft)
+    out = os.path.join(project, "images")
+    os.makedirs(os.path.join(out, "marketplace"), exist_ok=True)
+    _save_all({os.path.join(out, *name.split("/")): img for name, img in files.items()})
     if not with_strips:
         # Strips left over from a version of the art that had variants. They are not part of the bundle unless a
         # block's styling uses them, and the new images are already in place, so failing to delete one only warns.
-        for path in (sprite_path, frames_path):
+        for name in STRIPS:
+            path = os.path.join(out, name)
             try:
                 if os.path.exists(path):
                     os.remove(path)
             except OSError as e:
-                _warn(f"couldn't delete the old {os.path.basename(path)}: {e.strerror}")
-    return [os.path.relpath(p, out).replace(os.sep, "/") for p in files]
+                _warn(f"couldn't delete the old {name}: {e.strerror}")
+    return list(files)
+
+
+TOLERANCE = 6      # levels out of 255: what --check allows for a rendered image
+
+
+def compare(art_path, project, draft=False):
+    """Draws the images again and compares them with the ones in the project: [(name, what differs)], empty if they
+    match. Drawn frames must match exactly. The Precision frame's denoiser never gives the very same bytes twice, so
+    there a difference of up to TOLERANCE levels in any pixel, far too small to see, counts as a match."""
+    files, with_strips = draw_images(art_path, draft)
+    allowed = TOLERANCE if is_precision(load_art(art_path)) else 0
+    found = []
+    for name, img in files.items():
+        path = os.path.join(project, "images", *name.split("/"))
+        if not os.path.exists(path):
+            found.append((name, "is missing"))
+            continue
+        with Image.open(path) as old:
+            old = old.convert("RGBA")
+        if old.size != img.size:
+            found.append((name, f"is {old.size[0]} x {old.size[1]}, should be {img.size[0]} x {img.size[1]}"))
+            continue
+        worst = max(high for _, high in ImageChops.difference(old, img.convert("RGBA")).getextrema())
+        if worst > allowed:
+            found.append((name, f"differs by up to {worst} levels (allowed: {allowed})"))
+    if not with_strips:
+        found += [(name, "is left over: the art has no variants") for name in STRIPS
+                  if os.path.exists(os.path.join(project, "images", name))]
+    return found
 
 
 def main(argv=None):
@@ -764,8 +908,18 @@ def main(argv=None):
     ap.add_argument("--art", default=os.path.join("tools", "block_art.py"),
                     help="the block's picture (default: tools/block_art.py)")
     ap.add_argument("--project", default=".", help="the block repo root; images/ is written there (default: .)")
+    ap.add_argument("--draft", action="store_true",
+                    help="Precision frame: render quickly and roughly, to try a picture out")
+    ap.add_argument("--check", action="store_true",
+                    help="write nothing: draw the images again and fail if the ones in images/ don't match")
     a = ap.parse_args(argv)
-    for p in generate(a.art, a.project):
+    if a.check:
+        found = compare(a.art, a.project, a.draft)
+        for name, what in found:
+            print(f"images/{name} {what}")
+        print("the images don't match the art" if found else "the images match the art")
+        return 1 if found else 0
+    for p in generate(a.art, a.project, a.draft):
         print("wrote images/" + p)
 
 

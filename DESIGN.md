@@ -104,26 +104,43 @@ Generated, never hand-drawn: `python3 common/tools/make_block_images.py` draws t
 `tools/block_art.py` for its picture. The frame follows Darkglass's `BLOCK-IMAGES.md` (geometry, drop shadow, OFF
 darkening by 69 %).
 
-**The pedal frame** (Rule since common 0.3.0, chosen by Anthony on 18 December 2026): each block looks like a clean,
-refined guitar pedal, in the spirit of the Darkglass, Dirty Boys Audio and Box of Rules blocks on the Marketplace.
-Every block has the same enclosure, knobs, window, LED and type; only the body colour, the knobs and the picture in
-the window change from block to block.
+**The Precision frame** (Rule since common 0.4.0, chosen by Anthony on 22 December 2026 from five directions): each
+block looks like a precisely machined, anodised aluminium pedal with a dark glass display. It is modelled and lit in 3D
+with Blender (`tools/precision_frame.py`), so light, shadow and glow are real rather than drawn. Only the body colour,
+the knobs and the picture on the display change from block to block.
 
 | Element | Standard |
 |---|---|
-| Enclosure | The block's own **body colour** (`BODY`), with a top-to-bottom shade, a soft sheen from the top left, brushed-metal lines, a bevelled edge and four corner screws. A colour that no other ABassonic block uses: Defretter deep teal (33, 77, 92), Monofy plum (87, 51, 92) |
-| Knobs | 1 to 4 (3 is the norm), along the top: black knurled skirt, aluminium cap, white pointer, scale dots. A list parameter is a **selector** with a tick for each position. They show the parameters the block is known by, at their **default** settings, labelled in upper case, **Barlow SemiBold** 26 px at 800, letter-spaced 3, `#E1E4EB` (225, 228, 235). Defretter: SENS, DEPTH, MIX; Monofy: MODE, WIDTH, LEVEL |
-| Window | A recessed panel in a darker shade of the body colour, holding the block's picture |
-| Picture | One simple motif in the window that explains the block at a glance (Defretter: frets fading into a fretless board, with the "mwah" wave; Monofy: the current Mode's routing from the L/R inputs to the L/R outputs). Line work, no photos, no text other than single letters (L, R). Main lines `#BEC4CE` (190, 196, 206); secondary `#787E8A` (120, 126, 138) |
-| Display | The part of the picture that shows the effect "working": **amber `#FFB02E` (255, 176, 46) with a soft glow when ON**, grey `#707278` (112, 114, 120) when OFF. Draw it with `kit.display_line()` |
-| LED | Amber, under the window: lit when ON, unlit when OFF |
-| Name | The block name, **Barlow SemiBold** 96 px at 800, `#ECEEF2` (236, 238, 242), centred under the LED, engraved |
-| Vendor | `ABASSONIC`, **Barlow Medium** 26 px, letter-spaced 9, `#969CA8` (150, 156, 168), under the name |
+| Enclosure | Anodised aluminium in the block's own **body colour** (`BODY`), finely blasted, lit from the top left, with a bare-metal chamfer all round. A colour that no other ABassonic block uses: Defretter deep teal (27, 95, 114), Monofy violet (95, 58, 124) |
+| Display | Dark glass with a polished bezel, across the top. It holds the block's picture |
+| Picture | One simple motif that explains the block at a glance (Defretter: one string rings, straight over the solid frets and swelling as they fade away; Monofy: the routing from the L/R inputs to the L/R outputs). Line work, no photos, no text other than single letters (L, R). Few lines: it has to read at 200 px |
+| Colours of the picture | Each has one meaning. **Amber** (`kit.AMBER`): the block at work, or a signal it has made. **Cyan** (`kit.CYAN`): the left channel. **Red** (`kit.RED`): the right channel, as on audio leads. **Grey** (`kit.GREY`): guides, anything that isn't a signal (still strings, frets, letters). OFF: everything unlit, in greys that stay just visible |
+| Knobs | 1 to 4 (3 is the norm), under the display: black knurled skirt, turned aluminium cap, black pointer, scale dots all round (300°). A list parameter is a **selector** with one dot per position, 24° apart, centred at the top (six run from 10 to 2 o'clock). They show the parameters the block is known by, at their **default** settings (Monofy's Mode at the pictured mode), labelled in upper case in **Barlow Medium**, 31 px at 800. Defretter: SENS, DEPTH, MIX; Monofy: MODE, WIDTH, LEVEL |
+| Name | The block name, **Barlow Medium** 80 px at 800, bottom left |
+| LED | Amber, bottom right: lit when ON, unlit when OFF |
+| Vendor | `ABASSONIC`, **Barlow Medium** 20 px, widely spaced, above the display |
 | Variants | A picture can follow a setting (Monofy's Mode): one variant per value (`VARIANTS`), the fixed images use the variant that best stands for the block (`STATIC_VARIANT`; Monofy: Mono Sum). Showing the variants on the device needs Darkglass's block-image styling, which so far drives pictures from meters (output ports) only; see the Open decisions |
+
+### Accessibility (Rule since common 0.4.0)
+
+About 1 man in 12 and 1 woman in 200 is colour-blind, so a block image has to work without relying on hue alone.
+
+- **Colours that carry meaning must stay distinct for everyone**: normal vision, protanopia, deuteranopia and
+  tritanopia. Any two signals in a picture differ by at least **15** (CIEDE2000), and each has at least **3:1** contrast
+  against the glass (WCAG 2.1, 1.4.11). The art file lists them (`SIGNALS`), and `make_block_images.py` measures them on
+  the finished image and stops if a pair fails (`tools/colour_vision.py`).
+- **Colour is never the only clue**: position, a letter (L, R) or brightness says the same thing.
+- **ON and OFF differ in brightness**, not only in colour.
+- The 15 is our own choice, there being no standard for it: on these thin glowing lines it is where two colours stop
+  looking like shades of each other. Don't lower it to get a picture through; change the colours. That is why red is as
+  deep as it is: a lighter one scored 14.6 against amber with deuteranopia.
+
+**The pedal frame** (common 0.3): the drawn pedal with corner screws that came before, used when an art file defines
+`BODY` without a `STYLE`. Kept so that a block's images don't change until it moves to Precision; no new block uses it.
 
 **The legacy frame** (common 0.1 and 0.2): a flat dark panel (`#1E2025`, border `#3E424A`), the name at the top in
 Barlow SemiBold 104 px and a caption at the bottom. Still drawn for an art file without `BODY`, so a block's images
-don't change until it moves to the pedal frame; no new block uses it.
+don't change until it moves to Precision; no new block uses it.
 
 ## 4. Desktop UI (VST3/CLAP testing only)
 

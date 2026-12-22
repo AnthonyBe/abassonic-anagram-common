@@ -3,7 +3,7 @@
 Shared build scripts, tools, fonts and design rules for **ABassonic**'s Darkglass Anagram blocks:
 [Defretter](https://github.com/AnthonyBe/anagram-defretter) and [Monofy](https://github.com/AnthonyBe/anagram-monofy).
 
-Current version: **0.3.0** (see [CHANGELOG.md](CHANGELOG.md))
+Current version: **0.4.0** (see [CHANGELOG.md](CHANGELOG.md))
 
 | Path | What it is |
 |---|---|
@@ -14,7 +14,10 @@ Current version: **0.3.0** (see [CHANGELOG.md](CHANGELOG.md))
 | `cmake/EmbedFile.cmake` | Embeds a file (a font) into a C++ header |
 | `cmake/InstrumentArg.cmake` | Checks the optional `INSTRUMENT` (bass or guitar) of `abassonic_anagram_lv2_extras()` |
 | `cmake/toolchains/mingw-w64-x86_64.cmake` | Cross-builds the Windows VST3 on Linux |
-| `tools/make_block_images.py` | Draws a block's 200×200 ON/OFF images and 800×800 Marketplace image (pedal frame), and the frame strip of a picture that follows a setting |
+| `tools/make_block_images.py` | Draws a block's 200×200 ON/OFF images and 800×800 Marketplace image, and the frame strip of a picture that follows a setting; `--check` compares them with the ones in the repo |
+| `tools/precision_frame.py` | The Precision frame: the 3D model, light and rendering (Blender) |
+| `tools/colour_vision.py` | Checks that a picture's colours stay distinct with every kind of colour blindness |
+| `requirements-images.txt` | What making Precision images needs (Blender as a Python module); building a block doesn't |
 | `tools/validate-lv2.sh` | Runs Darkglass's `lv2-anagram-validate` with all the extensions it needs |
 | `fonts/` | Barlow Medium and SemiBold (SIL Open Font License, `OFL-Barlow.txt`) |
 | `templates/` | `RELEASING.md` and `CLAUDE.md` for a new block |
@@ -62,13 +65,17 @@ abassonic_add_common_tests()
 Block images, from the block's root:
 
 ```sh
-python3 common/tools/make_block_images.py          # reads tools/block_art.py, writes images/
+pip install -r common/requirements-images.txt      # once: about 430 MB, needs Python 3.13
+python3 common/tools/make_block_images.py --draft  # quick and rough, to try a picture out
+python3 common/tools/make_block_images.py          # reads tools/block_art.py, writes images/ (a few minutes)
+python3 common/tools/make_block_images.py --check  # writes nothing: do the images still match the art?
 ```
 
-`tools/block_art.py` defines `TITLE`, the body colour `BODY`, the `KNOBS` and `draw(kit, img, on)` for the picture in
-the window (the pedal frame, see `DESIGN.md`); optionally `VARIANTS` for a picture that follows a setting. Art files
-without `BODY` still get the legacy frame. See the docstring at the top of `make_block_images.py` and the blocks' own
-`block_art.py` for examples.
+`tools/block_art.py` defines `STYLE = "precision"`, `TITLE`, the body colour `BODY`, the `KNOBS`, the colours that carry
+meaning (`SIGNALS`) and `draw(kit, on)` for the picture on the display (see `DESIGN.md`); optionally `VARIANTS` for a
+picture that follows a setting. Art files without a `STYLE` still get the pedal or legacy frame, which only need Pillow.
+See the docstring at the top of `make_block_images.py` and the blocks' own `block_art.py` for examples. The images are
+kept in the block's repo, so building a block never needs Blender.
 
 Validator (Linux or the Anagram container; needs `python3-lilv`, `lv2-dev` and `sordi`). It always fetches the latest
 Darkglass validator and extensions, and says which version it ran:

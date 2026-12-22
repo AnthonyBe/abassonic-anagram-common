@@ -10,6 +10,7 @@ SPDX-License-Identifier: ISC
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 
@@ -376,32 +377,76 @@ with tempfile.TemporaryDirectory() as tmp:
     for f in kept:
         real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
 
-    # --- Ctrl-C right after a file is set aside: its previous version is never deleted
+    # --- Ctrl-C while a rollback warning is written: the rollback still carries on, then passes the interruption on
     before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
 
-    def interrupt_after_set_aside(src, dst):
-        result = real_replace(src, dst)
-        if str(src).endswith("anagram-block-frames.png") and str(dst).endswith(".previous"):
+    class InterruptedStderr:
+        def write(self, _):
             raise KeyboardInterrupt
-        return result
 
-    os.replace = interrupt_after_set_aside
+        def flush(self):
+            pass
+
+    os.replace = failing_replace_and_restore
     try:
-        with contextlib.redirect_stderr(io.StringIO()):
+        with contextlib.redirect_stderr(InterruptedStderr()):
             mbi.generate(vart2, out2)
-        check(False, "Ctrl-C after a set-aside: the tool stops")
+        check(False, "Ctrl-C in a warning: the tool stops")
     except KeyboardInterrupt:
-        check(True, "Ctrl-C after a set-aside: the tool stops")
+        check(True, "Ctrl-C in a warning: the interruption is passed on")
+    except OSError:
+        check(False, "Ctrl-C in a warning: the interruption is passed on")
     finally:
         os.replace = real_replace
-    images = os.path.join(out2, "images")
-    frames_now = os.path.join(images, "anagram-block-frames.png")
-    kept = [f for f in os.listdir(images) if f.endswith(".previous")]
-    survived = (os.path.exists(frames_now) and open(frames_now, "rb").read() == before["anagram-block-frames.png"]) or \
-        any(open(os.path.join(images, f), "rb").read() == before["anagram-block-frames.png"] for f in kept)
-    check(survived, "Ctrl-C after a set-aside: the background strip's previous version still exists")
+    after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+    check(all(before[n] == after[n] for n in others), "Ctrl-C in a warning: every other image is still put back")
+    kept = [f for f in os.listdir(os.path.join(out2, "images")) if f.endswith(".previous")]
+    check(len(kept) == 1, f"Ctrl-C in a warning: the one that couldn't be put back is still kept ({kept})")
     for f in kept:
-        real_replace(os.path.join(images, f), frames_now)
+        real_replace(os.path.join(out2, "images", f), os.path.join(out2, "images", "anagram-block-frames.png"))
+
+    # --- Ctrl-C while a previous version is being copied aside, half-way or just after: nothing changes or is left
+    real_copy = shutil.copy2
+    for half in (True, False):
+        before = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+
+        def interrupted_copy(src, dst, half=half):
+            if str(src).endswith("anagram-block-frames.png"):
+                with open(src, "rb") as f, open(dst, "wb") as g:
+                    g.write(f.read(100) if half else f.read())
+                raise KeyboardInterrupt
+            return real_copy(src, dst)
+
+        shutil.copy2 = interrupted_copy
+        when = "Ctrl-C half-way through a copy" if half else "Ctrl-C right after a copy"
+        try:
+            mbi.generate(vart2, out2)
+            check(False, f"{when}: the tool stops")
+        except KeyboardInterrupt:
+            check(True, f"{when}: the tool stops")
+        finally:
+            shutil.copy2 = real_copy
+        after = {n: open(os.path.join(out2, "images", n), "rb").read() for n in names}
+        check(before == after, f"{when}: every image is as it was")
+        left = [f for d in ("", "marketplace") for f in os.listdir(os.path.join(out2, "images", d)) if f.startswith("tmp")]
+        check(not left, f"{when}: no temporary files left ({left})")
+
+    # --- an image is never missing from its place while it is replaced (a build may be copying it)
+    missing = []
+
+    def watching(real):
+        def call(src, dst):
+            result = real(src, dst)
+            missing.extend(n for n in names if not os.path.exists(os.path.join(out2, "images", n)))
+            return result
+        return call
+
+    os.replace, shutil.copy2 = watching(real_replace), watching(real_copy)
+    try:
+        mbi.generate(vart2, out2)
+    finally:
+        os.replace, shutil.copy2 = real_replace, real_copy
+    check(not missing, f"no image is ever missing while the images are replaced ({missing})")
 
     # --- failing to delete a stale strip only warns: the new images are already in place
     write(tmp, "variant_art2.py", VARIANT_ART)
@@ -456,6 +501,49 @@ with tempfile.TemporaryDirectory() as tmp:
     rejected(tmp, base + 'VARIANTS = ["a", "b"]\ndef knobs(v):\n    return [("A", v, 1)]\n' + draw4,
              "knobs() giving a bad knob for one variant")
     rejected(tmp, 'TITLE = "x"\nCAPTION = "y"\nKNOBS = [("A", 0.5)]\n' + draw3, "KNOBS on the legacy frame")
+
+    # --- --check: compares without writing
+    out3 = os.path.join(tmp, "p3")
+    vart3 = write(tmp, "variant_art3.py", VARIANT_ART)
+    check(len(mbi.compare(vart3, out3)) == 5 and not os.path.exists(out3), "--check: missing images are reported, none written")
+    mbi.generate(vart3, out3)
+    check(mbi.compare(vart3, out3) == [], "--check: freshly drawn images match")
+    one = os.path.join(out3, "images", "anagram-block-off.png")
+    with Image.open(one) as im:
+        touched = im.convert("RGBA")
+    r, g, b, a = touched.getpixel((100, 100))
+    touched.putpixel((100, 100), (r + 1, g, b, a))
+    touched.save(one)
+    check([n for n, _ in mbi.compare(vart3, out3)] == ["anagram-block-off.png"], "--check: one level in one pixel is noticed")
+    with contextlib.redirect_stdout(io.StringIO()):
+        check(mbi.main(["--check", "--art", vart3, "--project", out3]) == 1, "--check: exit code 1 when they differ")
+        mbi.generate(vart3, out3)
+        check(not mbi.main(["--check", "--art", vart3, "--project", out3]), "--check: exit code 0 when they match")
+    found = mbi.compare(write(tmp, "variant_art3.py", PEDAL), out3)
+    check(sum("left over" in what for _, what in found) == 2, f"--check: left-over strips are reported ({found})")
+
+    # --- Precision art files that must be rejected (checked before Blender is needed)
+    base = 'STYLE = "precision"\nTITLE = "x"\nBODY = (1, 2, 3)\n'
+    signals_ok = 'SIGNALS = {"a": (300, 300)}\n'
+    draw2 = 'def draw(kit, on):\n    pass\n'
+    draw3v = 'def draw(kit, on, variant):\n    pass\n'
+    good = write(tmp, "precision_ok.py", base + knobs_ok + signals_ok + draw2)
+    check(mbi.is_precision(mbi.load_art(good)), "a good Precision art file loads")
+    good = write(tmp, "precision_ok2.py", base + 'VARIANTS = ["a", "b"]\ndef knobs(v):\n    return [("A", v, 2)]\n'
+                 'def signals(v):\n    return {"a": (300 + v, 300)}\n' + draw3v)
+    check(mbi.art_signals(mbi.load_art(good), 1) == {"a": (301, 300)}, "signals(variant) is used")
+    rejected(tmp, base.replace("precision", "shiny") + knobs_ok + signals_ok + draw2, "an unknown STYLE")
+    rejected(tmp, base + knobs_ok + draw2, "Precision art without SIGNALS")
+    rejected(tmp, base + knobs_ok + "SIGNALS = {}\n" + draw2, "empty SIGNALS")
+    rejected(tmp, base + knobs_ok + 'SIGNALS = {"a": (20, 300)}\n' + draw2, "a signal's point outside the block")
+    rejected(tmp, base + knobs_ok + 'SIGNALS = {"a": 300}\n' + draw2, "a signal that isn't a point")
+    rejected(tmp, base + knobs_ok + signals_ok + 'def signals(v):\n    return SIGNALS\n' + draw2,
+             "both SIGNALS and signals()")
+    rejected(tmp, base + knobs_ok + 'def signals(v):\n    return {"a": (300, 300)}\n' + draw2,
+             "signals() without VARIANTS")
+    rejected(tmp, base + knobs_ok + signals_ok + draw3, "Precision art with a pedal frame's draw()")
+    rejected(tmp, 'STYLE = "precision"\nTITLE = "x"\n' + knobs_ok + signals_ok + draw2, "Precision art without BODY")
+    rejected(tmp, 'TITLE = "x"\nBODY = (1, 2, 3)\n' + knobs_ok + signals_ok + draw3, "SIGNALS on the pedal frame")
 
 print(f"block image tests: {checks} checks, {failures} failed")
 sys.exit(1 if failures else 0)
