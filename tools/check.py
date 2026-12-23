@@ -45,8 +45,8 @@ def read_versions(root):
     else:
         cmake = read(os.path.join(root, "CMakeLists.txt"))
         versions = {"CMakeLists.txt": find(r"^project\([^)]*?\bVERSION\s+(\d+\.\d+\.\d+)", cmake)}
-    versions["CHANGELOG.md"] = find(r"^## (\d+\.\d+\.\d+)", read(os.path.join(root, "CHANGELOG.md")))
-    versions["README.md"] = find(r"^Current version: \**(\d+\.\d+\.\d+)", read(os.path.join(root, "README.md")))
+    versions["CHANGELOG.md"] = find(r"^## (?!Unreleased\b)(\S+)", read(os.path.join(root, "CHANGELOG.md")))
+    versions["README.md"] = find(r"^Current version: \**([^\s*]+)", read(os.path.join(root, "README.md")))
     return versions
 
 

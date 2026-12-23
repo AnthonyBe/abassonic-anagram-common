@@ -62,7 +62,9 @@ for path in (("templates", "pull_request_template.md"), (".github", "pull_reques
             ("Text", "Fixed ``a `<!--` b`` here. Text", "a comment mark in double backticks"),
             ("Text", "`a` <!-- hidden --> `b` Text", "a comment between inline code"),
             (OUTPUT, "1. ```\n   PASS\n   ```", "a block in a numbered list"),
-            (last, unticked + ".\n  N/A: nothing\n  private", "a reason on the next line")):
+            (last, unticked + ".\n  N/A: nothing\n  private", "a reason on the next line"),
+            (OUTPUT, "Output:\n\n    PASS  Tests\n\n    PASS  Versions", "indented code"),
+            (last, last + "\n\n    More about this item", "a paragraph inside an item")):
         check(problems(old, new) == [], f"{what} passes ({problems(old, new)})")
 
     # --- what must fail
@@ -80,6 +82,8 @@ for path in (("templates", "pull_request_template.md"), (".github", "pull_reques
     for old, new, what in (
             (ticked["Checklist"], "N/A: small change", "the last list can't be skipped"),
             (ticked["Checklist"], "```\n" + ticked["Checklist"] + "\n```", "a list hidden in a code block"),
+            (ticked["Checklist"], "\n".join("    " + line for line in ticked["Checklist"].split("\n")), "a list shown as code"),
+            (OUTPUT, "- Tests\n\n    All passed", "a paragraph inside an item isn't output"),
             (ticked[standards], "N/A: reason", "the placeholder isn't a reason"),
             ("Text", "`code` <!-- never closed\nText", "a comment that is never closed")):
         check(problems(old, new) != [], what)
@@ -100,6 +104,11 @@ with tempfile.TemporaryDirectory() as root:
     check(tool.check_versions(root) == (True, "0.4.1 everywhere"), f"a block's versions agree ({tool.check_versions(root)})")
     write("README.md", "Current version: **0.4.0**\n")
     check(not tool.check_versions(root)[0], "an old version in README.md is caught")
+    write("README.md", "Current version: **0.4.1**\n")
+    write("CHANGELOG.md", "## Unreleased\n\n## 0.4.1 - 2026-12-23\n")
+    check(tool.check_versions(root)[0], "an Unreleased section is skipped")
+    write("CHANGELOG.md", "## 0.4.1-beta - 2026-12-24\n\n## 0.4.1 - 2026-12-23\n")
+    check(not tool.check_versions(root)[0], "0.4.1-beta isn't 0.4.1")
     write("README.md", "No version here\n")
     check(not tool.check_versions(root)[0], "a missing version is caught")
     write("README.md", "Current version: 0.5.0\n")
