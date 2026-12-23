@@ -2,6 +2,7 @@
 # built inside the Linux Docker container from a Windows clone.
 * text=auto eol=lf
 
+*.svg text eol=lf
 *.png binary
 *.zip binary
 *.ttf binary

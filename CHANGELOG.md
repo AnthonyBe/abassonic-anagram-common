@@ -2,6 +2,24 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.5.0 - 2026-12-23
+
+The ABassonic logo, chosen by Anthony.
+
+### Added
+- `logo/`: the name and the A symbol, each for dark and for light backgrounds, as SVG and PNG with a transparent
+  background. The name and logo are **not** under this repo's ISC licence (`logo/README.md`).
+- `tools/make_logo.py` draws those files from Barlow and a handful of numbers; `--check` says whether the ones in the
+  repo still match. It needs `requirements-logo.txt`; using the logo or building a block doesn't.
+- `DESIGN.md`: how to use the logo (which file on which background, clear space, smallest size, what never to do).
+- Test `abassonic_logo`: the files themselves (outlines only, transparent, the brand's colours), the colour check on every
+  background allowed, and the tool drawing the same files again. Without `requirements-logo.txt` that last part is left
+  out and `ctest` reports the test as skipped.
+
+### For the blocks
+- Nothing to do: no build script, image or rule for the blocks has changed. A block can stay on v0.4.0 and pick this up
+  the next time it moves its pin.
+
 ## 0.4.0 - 2026-12-22
 
 New block-image style: the Precision frame, chosen by Anthony from five 3D-rendered directions. Accessibility becomes a

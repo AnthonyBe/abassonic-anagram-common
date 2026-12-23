@@ -28,6 +28,29 @@ Status of each rule: **Rule** = applies to every block; **Open** = still to be d
 | Free or paid | Decided per block. **Paid**: `DISTRHO_PLUGIN_IS_COMMERCIAL 1`, runs only with a licence for that block (without one it runs as a trial); licence: proprietary, all rights reserved. **Free**: `DISTRHO_PLUGIN_IS_COMMERCIAL 0`, runs on any Anagram; licence: ISC. Defretter is paid, Monofy is free |
 | Copy protection | Darkglass's libnickel for every block, free ones included, as Darkglass asks (`LICENSING.md`). DPF links it and writes the `licns:` metadata by itself in the Anagram build (the Docker toolchain's `-D_DARKGLASS_DEVICE_PABLITO`); nothing to add per block |
 
+### Logo (Rule since common 0.5.0)
+
+Chosen by Anthony on 23 December 2026. A string, drawn as the crossbar of the A, is what makes it ours.
+
+| Element | Standard |
+|---|---|
+| Name | "ABassonic". One amber string crosses the A and the B, bends into the lower curve of the B, dips, and climbs to become the top of the "a", fading into the colour of the letters. The other letters are Barlow Medium |
+| Symbol | A single **A** with the string as its crossbar, ringing out to the right. For square and small places: icons, profile pictures, favicons |
+| Files | In [`logo/`](logo/), as SVG and PNG, transparent. Drawn by `tools/make_logo.py`, never by hand; the SVG is the first choice |
+| For dark backgrounds | Letters `#F2F4F7`, string `#FF9D2E`. On any dark colour from black up to `#3E424A` |
+| For light backgrounds | Letters `#15171B`, string `#D25F00` (the bright amber is too faint on white). On white and near-white, down to `#F2F4F7` |
+| Other backgrounds | Mid-tones, strong colours and busy photos: put the logo on a plain dark or white panel |
+| Clear space | At least half the height of the A, on every side |
+| Smallest size | Name: 140 px wide on screen, 30 mm in print. Symbol: 32 px, 8 mm. Below 140 px, use the symbol |
+| Never | Redraw, recolour, stretch, tilt, outline or add effects to it; use one theme's file on the other's background; set the name in another font as if it were the logo |
+
+- In running text the brand is written **ABassonic**.
+- The vendor line on the block images stays as it is (`ABASSONIC` in spaced capitals, see section 3): at that size the
+  string would be lost.
+- **Accessibility**: the string and the letters pass the same check as the block images (at least 3:1 against every
+  background allowed above, and 15 apart, for every kind of colour vision). `tests/test_logo.py` measures it.
+- The logo is **not** under this repo's ISC licence: all rights reserved, see [`logo/README.md`](logo/README.md).
+
 ## 2. Parameters (what the Anagram shows)
 
 ### Order
