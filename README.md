@@ -3,7 +3,7 @@
 Shared build scripts, tools, fonts and design rules for **ABassonic**'s Darkglass Anagram blocks:
 [Defretter](https://github.com/AnthonyBe/anagram-defretter) and [Monofy](https://github.com/AnthonyBe/anagram-monofy).
 
-Current version: **0.4.0** (see [CHANGELOG.md](CHANGELOG.md))
+Current version: **0.5.0** (see [CHANGELOG.md](CHANGELOG.md))
 
 | Path | What it is |
 |---|---|
@@ -17,11 +17,13 @@ Current version: **0.4.0** (see [CHANGELOG.md](CHANGELOG.md))
 | `tools/make_block_images.py` | Draws a block's 200×200 ON/OFF images and 800×800 Marketplace image, and the frame strip of a picture that follows a setting; `--check` compares them with the ones in the repo |
 | `tools/precision_frame.py` | The Precision frame: the 3D model, light and rendering (Blender) |
 | `tools/colour_vision.py` | Checks that a picture's colours stay distinct with every kind of colour blindness |
+| [`logo/`](logo/README.md) | The ABassonic logo: the name and the A symbol, for dark and light backgrounds, SVG and PNG. Not under the ISC licence |
+| `tools/make_logo.py` | Draws the files in `logo/`; `--check` says whether they still match (needs `requirements-logo.txt`) |
 | `requirements-images.txt` | What making Precision images needs (Blender as a Python module); building a block doesn't |
 | `tools/validate-lv2.sh` | Runs Darkglass's `lv2-anagram-validate` with all the extensions it needs |
 | `fonts/` | Barlow Medium and SemiBold (SIL Open Font License, `OFL-Barlow.txt`) |
 | `templates/` | `RELEASING.md` and `CLAUDE.md` for a new block |
-| `tests/` | Tests for the TTL patches and the image tool |
+| `tests/` | Tests for the TTL patches, the image tool and the logo |
 
 ## How a block uses it
 
@@ -103,8 +105,10 @@ cmake -S . -B build && cmake --build build && (cd build && ctest)
 ```
 
 Runs `tests/test_ttl_patch.cmake` (the post-build patches on a sample TTL, including list ports and the cases that
-must fail the build) and `tests/test_block_images.py` (sizes, transparency, ON/OFF colours, the OFF darkening, the LED, variants and their frame strip, art files that must be rejected).
+must fail the build) and `tests/test_block_images.py` (sizes, transparency, ON/OFF colours, the OFF darkening, the LED, variants and their frame strip, art files that must be rejected),
+and `tests/test_logo.py` (the logo files and their colours, and drawing them again).
 
 ## Licence
 
-ISC. The Barlow fonts are under the SIL Open Font License (`fonts/OFL-Barlow.txt`).
+ISC, with two exceptions: the Barlow fonts are under the SIL Open Font License (`fonts/OFL-Barlow.txt`), and the
+**ABassonic name and logo** (`logo/`) are not licensed at all: all rights reserved, see `logo/README.md`.

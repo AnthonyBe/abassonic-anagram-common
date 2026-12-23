@@ -1,0 +1,5 @@
+# Only for drawing the logo files again (tools/make_logo.py), never for building a block or for using the logo.
+fonttools>=4.50
+Pillow>=10
+resvg_py>=0.5
+shapely>=2.0

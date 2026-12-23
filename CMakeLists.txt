@@ -21,5 +21,7 @@ if(Python3_FOUND)
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_colour_vision.py)
   add_test(NAME abassonic_precision_frame
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_precision_frame.py)
+  add_test(NAME abassonic_logo
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_logo.py)
   set_tests_properties(abassonic_precision_frame PROPERTIES SKIP_RETURN_CODE 77)   # no Blender installed
 endif()
