@@ -15,10 +15,12 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
 ## Checklist
 
 1. Make and test the change: `python3 tools/check.py` runs all the tests and checks the version numbers.
-   It needs Pillow, and for the whole logo test `pip install -r requirements-logo.txt`.
+   It needs Pillow, and for the whole logo test `pip install -r requirements-logo.txt`. The Precision frame test also needs
+   Blender (`requirements-images.txt`). The summary names any test that was skipped, and still says PASS. Run that one
+   before releasing a change to `tools/precision_frame.py` or `tools/make_block_images.py`.
 2. Check each block against the change with the block's `common/` pointing at the new commit: build the LV2, run
    `common/tools/validate-lv2.sh`, and run `python3 common/tools/make_block_images.py --check`. The output must be unchanged unless the change is meant to alter it.
-3. Bump `VERSION`.
+3. Bump `VERSION`, and the "Current version" line in `README.md`.
 4. Add an entry at the top of `CHANGELOG.md`: version, date, what changed, and what a block must do to adopt it.
 5. Commit on a branch named `release/vX.Y.Z`, with the version first in the commit message (e.g.
    `v0.2.0: <summary>`). **Never push to `main` directly**: push the branch and open a pull request into `main`,
@@ -32,10 +34,13 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
    Before that, have a new sub-agent that didn't write the change review the whole diff, and fix or answer what it
    finds. Finish your own checks and fixes first: CodeRabbit gives about one review an hour, and every later push needs
    another. Tick the review items in the description only when they are true. The "PR description" check sees a tick,
-   not whether the review happened, so confirm that before merging.
+   not whether the review happened, so confirm that before merging. It also uses the workflows, tools and template
+   from the pull request itself, so look closely at any change to those.
 7. Anthony merges the PR with **Create a merge commit**. Not squash or rebase: both rewrite the commits, which
    breaks the tag and the blocks' `common/` pins that point at them.
-   The merge commit's message is the pull request's title and description. That needs one setting per repo on GitHub:
+   The merge commit's message is the pull request's title and description. After the last edit to them, wait for the "PR
+   description" check to pass again, and read the message GitHub shows before confirming the merge.
+   The message needs one setting per repo on GitHub:
    Settings, General, Pull Requests, "Allow merge commits", default message "Pull request title and description".
 8. Tag the PR's last commit `vX.Y.Z` (annotated) and push the tag:
 

@@ -37,7 +37,8 @@ It flows into the plugin (DAWs and the Anagram report it) and the release file n
 2. Bump `VERSION` in `CMakeLists.txt`.
 3. Add an entry at the top of `CHANGELOG.md`: version, date, and what changed. Mark anything that breaks
    saved settings as **Breaking** and say what the user has to do.
-4. Update `README.md` if behaviour, parameters or build steps changed (including the "Current version" line).
+4. Update the "Current version" line in `README.md` for every release, and the rest of it if behaviour, parameters or
+   build steps changed.
 5. Commit on a branch named `release/vX.Y.Z`, with the version first in the commit message (e.g.
    `v0.5.0: <summary>`). **Never push to `main` directly**: push the branch and open a pull request into `main`,
    titled like the commit. Complete every section of the template, with the
@@ -50,11 +51,14 @@ It flows into the plugin (DAWs and the Anagram report it) and the release file n
    Before that, have a new sub-agent that didn't write the change review the whole diff, and fix or answer what it
    finds. Finish your own checks and fixes first: CodeRabbit gives about one review an hour, and every later push needs
    another. Tick the review items in the description only when they are true. The "PR description" check sees a tick,
-   not whether the review happened, so confirm that before merging. While the repo is private, leave the CodeRabbit item
+   not whether the review happened, so confirm that before merging. It also uses the workflows, tools and template
+   from the pull request itself (and `common/` at the commit it pins), so look closely at any change to those. While the repo is private, leave the CodeRabbit item
    unticked with "N/A: private repo, summary only".
 7. Anthony merges the PR with **Create a merge commit**. Not squash or rebase: both rewrite the commits, which breaks
    the tag below and any `common/` submodule pin that points at them.
-   The merge commit's message is the pull request's title and description. That needs one setting per repo on GitHub:
+   The merge commit's message is the pull request's title and description. After the last edit to them, wait for the "PR
+   description" check to pass again, and read the message GitHub shows before confirming the merge.
+   The message needs one setting per repo on GitHub:
    Settings, General, Pull Requests, "Allow merge commits", default message "Pull request title and description".
 8. Tag the PR's last commit `vX.Y.Z` (annotated) and push the tag:
 

@@ -112,7 +112,8 @@ def main():
             results["Tests"] = build(os.path.join(temp, "tests"), [*tests, f"-DCMAKE_CXX_FLAGS={normal}"], test=True)
             results[f"Tests with {name}"] = build(os.path.join(temp, "fast"), [*tests, f"-DCMAKE_CXX_FLAGS={fast}"],
                                                   test=True)
-            results["Anagram LV2 build (native)"] = build(os.path.join(temp, "lv2"), [], test=False)
+            results["Anagram LV2 build (native)"] = build(os.path.join(temp, "lv2"),
+                                                         [f"-DCMAKE_CXX_FLAGS={normal}"], test=False)
     results["Versions"] = check_versions(".")
 
     print("\n--- Paste into the pull request's Testing section ---")
