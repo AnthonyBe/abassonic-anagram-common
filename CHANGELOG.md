@@ -2,6 +2,30 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.6.0 - 2026-12-23
+
+One standard for every pull request, with the parts a machine can check run by GitHub.
+
+### Added
+- `tools/check.py`: one command that builds and tests a block (also with `-ffast-math`), builds its LV2 bundle, and checks
+  that the version is the same everywhere. It ends with a summary to paste into the pull request. In this repo it runs the
+  tests and the version check.
+- `tools/check_pr.py`: checks that a pull request's title has the right version, and that every section and checklist item
+  of its template is completed.
+- Templates for a block: `templates/pull_request_template.md`, and the GitHub workflows that run the two tools,
+  `templates/checks.yml` and `templates/pr-description.yml`. This repo now uses its own versions of them.
+- Test `abassonic_check_tools`.
+
+### Changed
+- `RELEASING.md` and `CLAUDE.md`, here and in `templates/`: the steps use the new tools, and a new sub-agent reviews every
+  change before CodeRabbit does.
+- The merge commit's message is the pull request's title and description (a setting on GitHub, see `RELEASING.md`).
+
+### For the blocks
+- To adopt it: move `common/` to v0.6.0, copy `templates/pull_request_template.md` to `.github/` and the two `templates/*.yml` files
+  to `.github/workflows/`, and update `RELEASING.md` and `CLAUDE.md` from the templates. A release of the block. Builds and
+  images don't change.
+
 ## 0.5.0 - 2026-12-23
 
 The ABassonic logo, chosen by Anthony.

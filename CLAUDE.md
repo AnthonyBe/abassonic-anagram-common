@@ -9,6 +9,10 @@
 - **Every change goes through a pull request.** Work on a `release/vX.Y.Z` branch, push it, open a PR into `main`,
   and address CodeRabbit's review there (fix on the branch, or reply why not). Never push to `main`. Anthony merges
   with "Create a merge commit" (never squash or rebase) and then tags the PR's last commit.
+- Before asking for CodeRabbit's review, have a new sub-agent review the whole diff. Give it the diff and `RELEASING.md`,
+  not your own reasoning. Gather all fixes before asking CodeRabbit: it gives about one review an hour.
+- Complete the pull request template with real output from `python3 tools/check.py`. Tick only what was done, say what wasn't
+  tested, and never lower a limit or skip a test to make a check pass.
 - CodeRabbit doesn't review this repo by itself (fewer than 10 stars): after opening a PR, and after pushing fixes,
   comment `@coderabbitai review` on it (Anthony has agreed to this).
 - Before releasing, check every block still builds the same: the TTL patches give the same TTL, and
