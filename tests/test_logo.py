@@ -2,7 +2,7 @@
 """Tests for the logo files in logo/ and for tools/make_logo.py (run by ctest as abassonic_logo, or by hand).
 
 The checks on the SVG files need nothing. Drawing the logo again needs requirements-logo.txt; without it that part is
-left out, and the test says so.
+left out, and the test ends with code 77 (ctest: "Skipped") unless something else failed.
 
 SPDX-License-Identifier: ISC
 """
@@ -13,6 +13,7 @@ import struct
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +30,18 @@ def check(ok, msg):
     if not ok:
         failures += 1
         print("    FAIL:", msg)
+
+
+def top_row_is_clear(png, width):
+    """The top row of an 8-bit RGBA PNG, which is margin in every logo file, is fully transparent. A row of zeros is
+    stored as zeros with every PNG filter, so there is nothing to decode but the compression."""
+    data, at = b"", 8
+    while at < len(png):
+        size, kind = struct.unpack(">I4s", png[at:at + 8])
+        data += png[at + 8:at + 8 + size] if kind == b"IDAT" else b""
+        at += size + 12
+    row = zlib.decompress(data)[1:1 + 4 * width]
+    return len(row) == 4 * width and not any(row)
 
 
 def rgb(text):
@@ -65,7 +78,8 @@ for theme, (ink, amber, backgrounds) in THEMES.items():
 
         png = (LOGO / f"{name}.png").read_bytes()
         width, height, depth, colour_type = struct.unpack(">IIBB", png[16:26])
-        check(png[:8] == b"\x89PNG\r\n\x1a\n" and colour_type == 6, f"{name}: a PNG with transparency")
+        check(png[:8] == b"\x89PNG\r\n\x1a\n" and (depth, colour_type) == (8, 6), f"{name}: a PNG with an alpha channel")
+        check(top_row_is_clear(png, width), f"{name}: the background is really transparent")
         check(width == png_size[0] and height == (png_size[1] or round(width * box[3] / box[2])),
               f"{name}: size {width} x {height}")
     # Accessibility: the string and the letters stand out from every background allowed, for every kind of vision
@@ -94,8 +108,23 @@ if make_logo:
         changed = folder / "ABassonic-symbol-for-dark-backgrounds.svg"
         changed.write_text(changed.read_text(encoding="utf-8").replace("#FF9D2E", "#FF8D2E"), encoding="utf-8")
         check(make_logo.check(files, folder) == [changed.name], "a changed colour in one file is caught, and only there")
+        for old, new in (("width=", 'width="0" data-was='), ("viewBox=", "data-was=")):
+            broken = files[changed.name].decode("utf-8").replace(old, new, 1)
+            changed.write_text(broken, encoding="utf-8")
+            check(make_logo.check(files, folder) == [changed.name], f"a broken size is caught ({new})")
+        changed.write_bytes(files[changed.name])
+
+        from PIL import Image
+        png = folder / "ABassonic-symbol-for-light-backgrounds.png"
+        veil = Image.open(png).convert("RGBA")
+        veil.putalpha(veil.getchannel("A").point(lambda a: max(a, 22)))
+        veil.save(png)
+        check(make_logo.check(files, folder) == [png.name], "a faint veil over the transparent background is caught")
+        check(not top_row_is_clear(png.read_bytes(), veil.width), "and so it is without drawing the logo again")
+        png.write_bytes(files[png.name])
+        check(make_logo.check(files, folder) == [], "with everything put back, all is well again")
         (folder / "ABassonic-logo-for-light-backgrounds.png").write_bytes(files["ABassonic-logo-for-dark-backgrounds.png"])
-        check(len(make_logo.check(files, folder)) == 2, "a PNG with the wrong picture is caught")
+        check(make_logo.check(files, folder) == ["ABassonic-logo-for-light-backgrounds.png"], "a PNG with the wrong picture is caught")
 
 print(f"logo tests: {checks} checks, {failures} failed")
-sys.exit(1 if failures else 0)
+sys.exit(1 if failures else 0 if make_logo else 77)

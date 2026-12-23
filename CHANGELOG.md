@@ -13,7 +13,8 @@ The ABassonic logo, chosen by Anthony.
   repo still match. It needs `requirements-logo.txt`; using the logo or building a block doesn't.
 - `DESIGN.md`: how to use the logo (which file on which background, clear space, smallest size, what never to do).
 - Test `abassonic_logo`: the files themselves (outlines only, transparent, the brand's colours), the colour check on every
-  background allowed, and the tool drawing the same files again.
+  background allowed, and the tool drawing the same files again. Without `requirements-logo.txt` that last part is left
+  out and `ctest` reports the test as skipped.
 
 ### For the blocks
 - Nothing to do: no build script, image or rule for the blocks has changed. A block can stay on v0.4.0 and pick this up

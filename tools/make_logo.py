@@ -313,8 +313,31 @@ def same_picture(first, second, allowed=2):
     a, b = (Image.open(io.BytesIO(data)).convert("RGBA") for data in (first, second))
     if a.size != b.size:
         return False
-    a, b = (Image.composite(p, Image.new("RGBA", p.size), p.getchannel("A")) for p in (a, b))
-    return max(high for _, high in ImageChops.difference(a, b).getextrema()) <= allowed
+    # As seen on black and on white: together they show every change, in colour or in transparency, that can be seen
+    for background in ("black", "white"):
+        seen = []
+        for picture in (a, b):
+            page = Image.new("RGBA", picture.size, background)
+            page.alpha_composite(picture)
+            seen.append(page.convert("RGB"))
+        if max(high for _, high in ImageChops.difference(*seen).getextrema()) > allowed:
+            return False
+    return True
+
+
+def svg_size(svg):
+    """viewBox, width and height as written in an SVG file, or None if one is missing or not a number."""
+    try:
+        tag = re.search(r"<svg [^>]*>", svg)[0]
+        return [float(v) for key in ("viewBox", "width", "height") for v in re.search(rf' {key}="([^"]*)"', tag)[1].split()]
+    except (TypeError, ValueError):
+        return None
+
+
+def same_size(first, second, allowed=0.01):
+    """Two SVG files have the same viewBox, width and height, give or take the last decimal."""
+    a, b = svg_size(first), svg_size(second)
+    return a is not None and b is not None and len(a) == len(b) and all(abs(p - q) <= allowed for p, q in zip(a, b))
 
 
 def check(files, folder):
@@ -327,8 +350,12 @@ def check(files, folder):
             continue
         saved = path.read_bytes()
         if name.endswith(".svg"):                       # the picture counts, not the last decimal of a coordinate
+            saved, data = saved.decode("utf-8"), data.decode("utf-8")
+            if not same_size(saved, data):              # checked first: png_file() sets a size of its own
+                wrong.append(name)
+                continue
             width = NAME_PNG_WIDTH if "-logo-" in name else SYMBOL_PNG_WIDTH
-            saved, data = (png_file(d.decode("utf-8"), width) for d in (saved, data))
+            saved, data = (png_file(d, width) for d in (saved, data))
         if not same_picture(saved, data):
             wrong.append(name)
     return wrong

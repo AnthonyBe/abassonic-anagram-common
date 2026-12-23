@@ -11,8 +11,13 @@ Each comes as SVG (sharp at any size, the first choice) and PNG (the name 2400 p
 a transparent background. How to use them (colours, clear space, smallest size) is in [`DESIGN.md`](../DESIGN.md), under
 "Logo".
 
-The files are drawn by `tools/make_logo.py`. Don't edit them by hand: `python3 tools/make_logo.py --check` says whether
-they still match.
+The files are drawn by `tools/make_logo.py`. Don't edit them by hand. To see whether they still match the drawing, from
+the root of this repo:
+
+```sh
+pip install -r requirements-logo.txt    # once
+python3 tools/make_logo.py --check
+```
 
 ## Not under the ISC licence
 

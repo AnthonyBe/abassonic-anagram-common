@@ -106,7 +106,9 @@ cmake -S . -B build && cmake --build build && (cd build && ctest)
 
 Runs `tests/test_ttl_patch.cmake` (the post-build patches on a sample TTL, including list ports and the cases that
 must fail the build) and `tests/test_block_images.py` (sizes, transparency, ON/OFF colours, the OFF darkening, the LED, variants and their frame strip, art files that must be rejected),
-and `tests/test_logo.py` (the logo files and their colours, and drawing them again).
+and `tests/test_logo.py` (the logo files and their colours, and drawing them again). Drawing the
+logo again needs `pip install -r requirements-logo.txt`; without it, `ctest` reports `abassonic_logo` as skipped, after
+checking the files as they are.
 
 ## Licence
 

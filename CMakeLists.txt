@@ -24,4 +24,5 @@ if(Python3_FOUND)
   add_test(NAME abassonic_logo
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_logo.py)
   set_tests_properties(abassonic_precision_frame PROPERTIES SKIP_RETURN_CODE 77)   # no Blender installed
+  set_tests_properties(abassonic_logo PROPERTIES SKIP_RETURN_CODE 77)              # no requirements-logo.txt installed
 endif()
