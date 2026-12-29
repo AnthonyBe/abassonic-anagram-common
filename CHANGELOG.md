@@ -2,6 +2,23 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.7.0 - 2026-12-29
+
+Memory checks for every block, and pinned actions and packages, from a security review of the three Anagram repos.
+
+### Added
+- `tools/check.py` also runs a block's tests with AddressSanitizer and UBSan, which stop at the first memory mistake or
+  undefined behaviour. A compiler without them (Visual Studio, for example) shows `SKIP` in the summary; on GitHub the
+  check has to run, or it fails.
+
+### Changed
+- The GitHub Actions, here and in `templates/`, are pinned to an exact commit instead of a tag that can be moved.
+- `requirements-logo.txt` and `requirements-images.txt` name exact versions. Neither is used to build a block.
+
+### For the blocks
+- To adopt it: move `common/` to v0.7.0, and copy the two `templates/*.yml` files to `.github/workflows/` again. A release
+  of the block. Builds and images don't change.
+
 ## 0.6.0 - 2026-12-23
 
 One standard for every pull request, with the parts a machine can check run by GitHub.

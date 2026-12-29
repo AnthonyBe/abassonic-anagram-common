@@ -18,6 +18,8 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
    It needs Pillow, and for the whole logo test `pip install -r requirements-logo.txt`. The Precision frame test also needs
    Blender (`requirements-images.txt`). The summary names any test that was skipped, and still says PASS. Run that one
    before releasing a change to `tools/precision_frame.py` or `tools/make_block_images.py`.
+   The GitHub Actions (here and in `templates/`) are pinned to a commit, with the version in a comment, and the Python packages to a
+   version. Nothing updates them by itself: move a pin on purpose, and run the test that uses it.
 2. Check each block against the change with the block's `common/` pointing at the new commit: build the LV2, run
    `common/tools/validate-lv2.sh`, and run `python3 common/tools/make_block_images.py --check`. The output must be unchanged unless the change is meant to alter it.
 3. Bump `VERSION`, and the "Current version" line in `README.md`.

@@ -1,5 +1,7 @@
 # Only for drawing the logo files again (tools/make_logo.py), never for building a block or for using the logo.
-fonttools>=4.50
-Pillow>=10
-resvg_py>=0.5
-shapely>=2.0
+# Pinned, numpy (which shapely needs) included, so that only versions that were checked get installed.
+fonttools==4.69.1
+numpy==2.5.5
+Pillow==13.0.0
+resvg_py==0.5.0
+shapely==2.2.0
