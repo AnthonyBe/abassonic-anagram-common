@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Tests for tools/check.py and tools/check_pr.py (run by ctest as abassonic_check_tools, or by hand). No dependencies.
+"""Tests for tools/check.py and tools/check_pr.py (run by ctest as abassonic_check_tools, or by hand). The memory checks need
+CMake and a C++ compiler, and are left out without CMake.
 
 SPDX-License-Identifier: ISC
 """
 
+import contextlib
+import io
 import os
+import shutil
 import sys
 import tempfile
 
@@ -128,6 +132,54 @@ for text, count in (("/src/a.hpp:12:3: warning: unused variable 'x'", 1),
                     ("/tmp/b/_deps/dpf-src/x.cpp:1:2: warning: theirs, not ours", 0),
                     ("-- Built with no warnings: fine", 0)):
     check(len(tool.WARNING.findall(text)) == count, f"{count} warning(s) in {text!r}")
+
+# --- the summary: a skipped check is shown, but only a failed one fails
+for results, status, line in (({"A": (True, "fine")}, 0, "PASS  A: fine"),
+                              ({"A": (True, "fine"), "B": (None, "no compiler")}, 0, "SKIP  B: no compiler"),
+                              ({"A": (None, "no compiler"), "B": (False, "broken")}, 1, "FAIL  B: broken")):
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        got = tool.summarise(results)
+    check(got == status and line in out.getvalue(), f"{results} gives {status} ({got}, {out.getvalue()!r})")
+
+# --- memory checks
+on_github = os.environ.pop("GITHUB_ACTIONS", None)
+check(tool.check_memory("", [], visual_studio=True)[0] is None, "without the sanitisers it is skipped")
+os.environ["GITHUB_ACTIONS"] = "true"
+check(tool.check_memory("", [], visual_studio=True)[0] is False, "on GitHub it can't be skipped")
+if on_github is None:
+    del os.environ["GITHUB_ACTIONS"]
+else:
+    os.environ["GITHUB_ACTIONS"] = on_github
+
+# A small project for each case. argc is 1, which the compiler can't know, so it can't warn. The results are volatile, or
+# Clang would remove the mistake as unused.
+here = os.getcwd()
+for code, expected, what in (
+        ("int* a = new int[4](); volatile int r = a[argc + 2]; delete[] a; return r;", True, "correct code"),
+        ("int* a = new int[4](); volatile int r = a[argc + 3]; delete[] a; return r * 0;", False, "a read past the end"),
+        ("volatile int big = 2147483647; big = big + argc; return big == 0;", False, "an overflowing int"),
+        ("volatile int big = static_cast<int>(argc * 1e20f); return big * 0;", False, "a float too big for an int")):
+    if not shutil.which("cmake"):
+        print("    (memory checks not tried: no CMake)")
+        break
+    with tempfile.TemporaryDirectory() as root:
+        write_to = {"CMakeLists.txt": "cmake_minimum_required(VERSION 3.14...3.31)\nproject(sample CXX)\nenable_testing()\n"
+                                      "add_executable(sample sample.cpp)\nadd_test(NAME sample COMMAND sample)\n",
+                    "sample.cpp": "int main(int argc, char**) { " + code + " }\n"}
+        for name, text in write_to.items():
+            with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        os.chdir(root)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                visual_studio = tool.uses_visual_studio(os.path.join(root, "which"))
+                ok, detail = tool.check_memory(os.path.join(root, "memory"), [], visual_studio)
+        finally:
+            os.chdir(here)
+    if ok is None:
+        print("    (memory checks not tried:", detail + ")")
+        break
+    check(ok is expected, f"{what} gives {expected} ({ok}, {detail}): {out.getvalue()[-600:]}")
 
 print(f"check tools tests: {checks} checks, {failures} failed")
 sys.exit(1 if failures else 0)

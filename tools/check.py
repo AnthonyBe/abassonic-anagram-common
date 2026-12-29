@@ -8,6 +8,8 @@ Run it from the repo's root. It builds in a temporary folder with this computer'
 
 - the build gives no compiler warnings (blocks: with -Wall -Wextra; Visual Studio: its default ones), and all tests pass,
   for a block also with -ffast-math (Visual Studio: /fp:fast);
+- AddressSanitizer and UBSan find no memory mistake or undefined behaviour while the tests run (blocks only). A
+  compiler that doesn't have both skips this, and the summary says so. On GitHub it must run;
 - the Anagram LV2 bundle builds (blocks only);
 - the version is the same in CMakeLists.txt (or VERSION), CHANGELOG.md and README.md.
 
@@ -96,6 +98,41 @@ def uses_visual_studio(folder):
     return "CXX compiler identification is MSVC" in run(["cmake", "-S", folder, "-B", os.path.join(folder, "build")])[1]
 
 
+# The first mistake found stops the test, so ctest reports it as failed. "undefined" leaves out a float too big for an
+# int, so that is named. The last flag also checks the index of a std::vector or std::array (GCC's library only).
+SANITISERS = ("-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -fno-omit-frame-pointer "
+              "-D_GLIBCXX_ASSERTIONS")
+NO_SANITISERS = "this compiler has no AddressSanitizer and UBSan"
+
+
+def has_sanitisers(folder):
+    """Builds and runs an empty program with the sanitisers: some compilers accept the flags but lack the libraries."""
+    os.makedirs(folder)
+    with open(os.path.join(folder, "CMakeLists.txt"), "w", encoding="utf-8") as f:
+        f.write("cmake_minimum_required(VERSION 3.14...3.31)\nproject(sanitisers CXX)\nadd_executable(empty empty.cpp)\n"
+                "add_custom_command(TARGET empty POST_BUILD COMMAND empty)\n")
+    with open(os.path.join(folder, "empty.cpp"), "w", encoding="utf-8") as f:
+        f.write("int main() { return 0; }\n")
+    built = os.path.join(folder, "build")
+    return (run(["cmake", "-S", folder, "-B", built, f"-DCMAKE_CXX_FLAGS={SANITISERS}"])[0]
+            and run(["cmake", "--build", built])[0])
+
+
+def check_memory(folder, options, visual_studio):
+    """Runs a block's tests with the sanitisers. Without them it is skipped (None), but on GitHub that is a failure."""
+    if visual_studio or not has_sanitisers(os.path.join(folder, "compiler")):
+        return (False if os.environ.get("GITHUB_ACTIONS") == "true" else None), NO_SANITISERS
+    return build(os.path.join(folder, "tests"), [*options, f"-DCMAKE_CXX_FLAGS=-Wall -Wextra {SANITISERS}"], test=True)
+
+
+def summarise(results):
+    """Prints the summary. Returns the exit status: a skipped check (None) is shown, but isn't a failure."""
+    print("\n--- Paste into the pull request's Testing section ---")
+    for name, (ok, detail) in results.items():
+        print(f"{'SKIP' if ok is None else 'PASS' if ok else 'FAIL'}  {name}: {detail}")
+    return 1 if any(ok is False for ok, _ in results.values()) else 0
+
+
 def main():
     results = {}
     with tempfile.TemporaryDirectory() as temp:
@@ -105,21 +142,20 @@ def main():
             block = find(r"^project\(\s*(\w+)", read("CMakeLists.txt")).upper()
             tests = [f"-D{block}_BUILD_LV2=OFF", f"-D{block}_BUILD_TESTS=ON"]
             # These replace CMake's own default flags, which for Visual Studio include /EHsc.
-            if uses_visual_studio(os.path.join(temp, "compiler")):
+            visual_studio = uses_visual_studio(os.path.join(temp, "compiler"))
+            if visual_studio:
                 normal, fast, name = "/EHsc", "/EHsc /fp:fast", "/fp:fast"
             else:
                 normal, fast, name = "-Wall -Wextra", "-Wall -Wextra -ffast-math", "-ffast-math"
             results["Tests"] = build(os.path.join(temp, "tests"), [*tests, f"-DCMAKE_CXX_FLAGS={normal}"], test=True)
             results[f"Tests with {name}"] = build(os.path.join(temp, "fast"), [*tests, f"-DCMAKE_CXX_FLAGS={fast}"],
                                                   test=True)
+            results["Tests with memory checks"] = check_memory(os.path.join(temp, "memory"), tests, visual_studio)
             results["Anagram LV2 build (native)"] = build(os.path.join(temp, "lv2"),
                                                          [f"-DCMAKE_CXX_FLAGS={normal}"], test=False)
     results["Versions"] = check_versions(".")
 
-    print("\n--- Paste into the pull request's Testing section ---")
-    for name, (ok, detail) in results.items():
-        print(f"{'PASS' if ok else 'FAIL'}  {name}: {detail}")
-    return 0 if all(ok for ok, _ in results.values()) else 1
+    return summarise(results)
 
 
 if __name__ == "__main__":

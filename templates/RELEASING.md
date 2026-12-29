@@ -23,7 +23,8 @@ It flows into the plugin (DAWs and the Anagram report it) and the release file n
 ## Checklist
 
 1. Make and test the change: `python3 common/tools/check.py` runs the unit tests in `tests/test_<block>_dsp.cpp` (also
-   with plain `-ffast-math`), builds the LV2 bundle and checks the version numbers. By hand: the tests on arm64 with
+   with plain `-ffast-math`, and with AddressSanitizer and UBSan to catch memory mistakes), builds the LV2 bundle and checks the version numbers.
+   If the summary says SKIP for the memory checks, this compiler can't run them: GitHub's run must pass them. By hand: the tests on arm64 with
    Darkglass's flags,
    plus the Anagram LV2 build and Darkglass's `lv2-anagram-validate` when parameters or metadata change.
    Run the validator with `--verbose`, and with Darkglass's `LV2-Extensions` (the `dg-*` bundles) and KXStudio's

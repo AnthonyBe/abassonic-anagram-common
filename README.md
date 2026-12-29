@@ -3,7 +3,7 @@
 Shared build scripts, tools, fonts and design rules for **ABassonic**'s Darkglass Anagram blocks:
 [Defretter](https://github.com/AnthonyBe/anagram-defretter) and [Monofy](https://github.com/AnthonyBe/anagram-monofy).
 
-Current version: **0.6.0** (see [CHANGELOG.md](CHANGELOG.md))
+Current version: **0.7.0** (see [CHANGELOG.md](CHANGELOG.md))
 
 | Path | What it is |
 |---|---|
@@ -20,7 +20,7 @@ Current version: **0.6.0** (see [CHANGELOG.md](CHANGELOG.md))
 | [`logo/`](logo/README.md) | The ABassonic logo: the name and the A symbol, for dark and light backgrounds, SVG and PNG. Not under the ISC licence |
 | `tools/make_logo.py` | Draws the files in `logo/`; `--check` says whether they still match (needs `requirements-logo.txt`) |
 | `requirements-images.txt` | What making Precision images needs (Blender as a Python module); building a block doesn't |
-| `tools/check.py` | Runs a block's checks (or this repo's) and prints a summary for the pull request |
+| `tools/check.py` | Runs a block's checks, memory checks included (or this repo's), and prints a summary for the pull request |
 | `tools/check_pr.py` | Checks a pull request's title and description against the repo's template |
 | `tools/validate-lv2.sh` | Runs Darkglass's `lv2-anagram-validate` with all the extensions it needs |
 | `fonts/` | Barlow Medium and SemiBold (SIL Open Font License, `OFL-Barlow.txt`) |
