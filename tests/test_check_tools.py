@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for tools/check.py and tools/check_pr.py (run by ctest as abassonic_check_tools, or by hand). No dependencies.
+"""Tests for tools/check.py and tools/check_pr.py (run by ctest as abassonic_check_tools, or by hand). The memory checks need
+CMake and a C++ compiler, and are left out without CMake.
 
 SPDX-License-Identifier: ISC
 """
@@ -7,6 +8,7 @@ SPDX-License-Identifier: ISC
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 
@@ -149,12 +151,17 @@ if on_github is None:
 else:
     os.environ["GITHUB_ACTIONS"] = on_github
 
-# A small project for each case. argc is 1, which the compiler can't know, so it can't warn or remove the mistake.
+# A small project for each case. argc is 1, which the compiler can't know, so it can't warn. The results are volatile, or
+# Clang would remove the mistake as unused.
 here = os.getcwd()
 for code, expected, what in (
-        ("int* a = new int[4](); int r = a[argc + 2]; delete[] a; return r;", True, "correct code"),
-        ("int* a = new int[4](); int r = a[argc + 3]; delete[] a; return r * 0;", False, "a read past the end"),
-        ("int big = 2147483647; big += argc; return big == 0;", False, "an overflowing int")):
+        ("int* a = new int[4](); volatile int r = a[argc + 2]; delete[] a; return r;", True, "correct code"),
+        ("int* a = new int[4](); volatile int r = a[argc + 3]; delete[] a; return r * 0;", False, "a read past the end"),
+        ("volatile int big = 2147483647; big = big + argc; return big == 0;", False, "an overflowing int"),
+        ("volatile int big = static_cast<int>(argc * 1e20f); return big * 0;", False, "a float too big for an int")):
+    if not shutil.which("cmake"):
+        print("    (memory checks not tried: no CMake)")
+        break
     with tempfile.TemporaryDirectory() as root:
         write_to = {"CMakeLists.txt": "cmake_minimum_required(VERSION 3.14...3.31)\nproject(sample CXX)\nenable_testing()\n"
                                       "add_executable(sample sample.cpp)\nadd_test(NAME sample COMMAND sample)\n",

@@ -1,5 +1,6 @@
 # Only for drawing the logo files again (tools/make_logo.py), never for building a block or for using the logo.
 # Pinned, numpy (which shapely needs) included, so that only versions that were checked get installed.
+# Needs Python 3.12 or later (GitHub uses 3.13).
 fonttools==4.69.1
 numpy==2.5.5
 Pillow==13.0.0

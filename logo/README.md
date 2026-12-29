@@ -15,7 +15,7 @@ The files are drawn by `tools/make_logo.py`. Don't edit them by hand. To see whe
 the root of this repo:
 
 ```sh
-pip install -r requirements-logo.txt    # once
+pip install -r requirements-logo.txt    # once, needs Python 3.12 or later
 python3 tools/make_logo.py --check
 ```
 

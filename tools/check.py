@@ -8,7 +8,7 @@ Run it from the repo's root. It builds in a temporary folder with this computer'
 
 - the build gives no compiler warnings (blocks: with -Wall -Wextra; Visual Studio: its default ones), and all tests pass,
   for a block also with -ffast-math (Visual Studio: /fp:fast);
-- the tests make no memory mistakes and rely on no undefined behaviour (blocks only: AddressSanitizer and UBSan). A
+- AddressSanitizer and UBSan find no memory mistake or undefined behaviour while the tests run (blocks only). A
   compiler that doesn't have both skips this, and the summary says so. On GitHub it must run;
 - the Anagram LV2 bundle builds (blocks only);
 - the version is the same in CMakeLists.txt (or VERSION), CHANGELOG.md and README.md.
@@ -98,8 +98,10 @@ def uses_visual_studio(folder):
     return "CXX compiler identification is MSVC" in run(["cmake", "-S", folder, "-B", os.path.join(folder, "build")])[1]
 
 
-# The first memory mistake or undefined behaviour stops the test, so ctest reports it as failed.
-SANITISERS = "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+# The first mistake found stops the test, so ctest reports it as failed. "undefined" leaves out a float too big for an
+# int, so that is named. The last flag also checks the index of a std::vector or std::array (GCC's library only).
+SANITISERS = ("-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -fno-omit-frame-pointer "
+              "-D_GLIBCXX_ASSERTIONS")
 NO_SANITISERS = "this compiler has no AddressSanitizer and UBSan"
 
 

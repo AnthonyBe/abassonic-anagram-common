@@ -8,7 +8,7 @@ Memory checks for every block, and pinned actions and packages, from a security 
 
 ### Added
 - `tools/check.py` also runs a block's tests with AddressSanitizer and UBSan, which stop at the first memory mistake or
-  undefined behaviour. A compiler without them (Visual Studio, for example) shows `SKIP` in the summary; on GitHub the
+  undefined behaviour they find. A compiler without them (Visual Studio, for example) shows `SKIP` in the summary; on GitHub the
   check has to run, or it fails.
 
 ### Changed
@@ -16,8 +16,8 @@ Memory checks for every block, and pinned actions and packages, from a security 
 - `requirements-logo.txt` and `requirements-images.txt` name exact versions. Neither is used to build a block.
 
 ### For the blocks
-- To adopt it: move `common/` to v0.7.0, and copy the two `templates/*.yml` files to `.github/workflows/` again. A release
-  of the block. Builds and images don't change.
+- To adopt it: move `common/` to v0.7.0, and copy the two `templates/*.yml` files to `.github/workflows/` again, and update
+  step 1 of the block's `RELEASING.md` from the template. A release of the block. Builds and images don't change.
 
 ## 0.6.0 - 2026-12-23
 
