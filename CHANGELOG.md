@@ -2,6 +2,22 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.8.0 - 2027-01-01
+
+GitHub checks the workflows for security mistakes, here and in every block.
+
+### Added
+- "Workflow security" in `checks.yml`, here and in `templates/`: runs [zizmor](https://docs.zizmor.sh/) on the workflows. Here
+  it also checks the ones in `templates/`.
+
+### Changed
+- No checkout keeps its Git credentials for the steps after it, which don't need them.
+
+### For the blocks
+- To adopt it: move `common/` to v0.8.0, copy the two `templates/*.yml` files to `.github/workflows/` again, and update
+  step 1 of the block's `RELEASING.md` from the template. Then add "Workflow security" to the required checks of the
+  block's `main` ruleset, if it has one. A release of the block. Builds and images don't change.
+
 ## 0.7.0 - 2026-12-29
 
 Memory checks for every block, and pinned actions and packages, from a security review of the three Anagram repos.
