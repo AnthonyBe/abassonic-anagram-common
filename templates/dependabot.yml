@@ -1,0 +1,17 @@
+# Template from abassonic-anagram-common/templates/dependabot.yml: copy to .github/dependabot.yml in the block.
+# Dependabot opens a pull request a month with new versions of the GitHub Actions. See "Dependabot" in RELEASING.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Australia/Sydney
+    # Give a bad release time to be found before it is offered. Security fixes wait too: GitHub sends no alerts for
+    # actions pinned to a commit. If you hear of a problem in one, update it by hand.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

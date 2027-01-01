@@ -2,8 +2,8 @@
 
 <!-- Template from abassonic-anagram-common/templates/RELEASING.md: replace <Block> / <block> and the test list. -->
 
-Every change that is delivered (a new download, or a change pushed for Anthony to pull) is a release.
-No unversioned builds go out.
+Every change that is delivered (a new download, or a change pushed for Anthony to pull) is a release,
+except Dependabot's pull requests (see the end). No unversioned builds go out.
 
 ## Version numbers
 
@@ -79,3 +79,13 @@ It flows into the plugin (DAWs and the Anagram report it) and the release file n
    with the real version and the hash of the PR's final commit, once the review is finished. If more fixes are
    pushed after that, Claude gives the command again with the new hash.
 9. Name every download with the version: `<Block>-vX.Y.Z-VST3-windows-x64.zip`, and so on.
+
+## Dependabot
+
+Once a month Dependabot opens a pull request with new versions of the GitHub Actions. This is the only change that isn't a
+release, because nothing in the block changes:
+
+- Merge it with **Create a merge commit** once all the checks pass. "PR description" is skipped, as Dependabot writes its
+  own. No version number, changelog entry, CodeRabbit review or tag is needed.
+- If a check fails, leave the pull request open and make the change that the new version needs as a release. The workflows
+  are copies of `common/templates/`, so a change to one is made in the common repo first.
