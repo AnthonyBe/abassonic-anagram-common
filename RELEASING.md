@@ -20,6 +20,11 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
    before releasing a change to `tools/precision_frame.py` or `tools/make_block_images.py`.
    The GitHub Actions (here and in `templates/`) are pinned to a commit, with the version in a comment, and the Python packages to a
    version. Nothing updates them by itself: move a pin on purpose, and run the test that uses it.
+   GitHub also runs "Workflow security" (zizmor) on the workflows here and in `templates/`.
+   It fails on an action that isn't pinned, text from a pull request in a script, or a checkout that leaves out
+   `persist-credentials`. It uses the workflow and settings from the pull request itself, so look closely at any change
+   to a workflow, a `zizmor.yml` or `.github/.gitignore`, at any `zizmor: ignore` comment, and at any checkout that says
+   `persist-credentials: true`.
 2. Check each block against the change with the block's `common/` pointing at the new commit: build the LV2, run
    `common/tools/validate-lv2.sh`, and run `python3 common/tools/make_block_images.py --check`. The output must be unchanged unless the change is meant to alter it.
 3. Bump `VERSION`, and the "Current version" line in `README.md`.

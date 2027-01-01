@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Pillow is for the block image and logo tests. Blender (requirements-images.txt) is too big to install here, so the
       # Precision frame test is skipped and says so.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
@@ -25,3 +27,18 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements-logo.txt
       - run: python3 tools/check.py
+
+  workflow-security:
+    name: Workflow security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Each release of this action brings its own newest zizmor, so the checks only change when this pin is moved.
+      - uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
+        with:
+          inputs: .github templates/checks.yml templates/pr-description.yml
+          strict-collection: true   # fail if a file can't be read, instead of skipping it
+          online-audits: false      # depends only on the files here
+          advanced-security: false  # show the findings in this job, and don't ask for write access
