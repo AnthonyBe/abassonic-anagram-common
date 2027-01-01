@@ -4,5 +4,5 @@
 fonttools==4.69.1
 numpy==2.5.5
 Pillow==13.0.0
-resvg_py==0.5.0
+resvg_py==0.6.0
 shapely==2.2.0
