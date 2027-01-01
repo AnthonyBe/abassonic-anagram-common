@@ -3,7 +3,7 @@
 Shared build scripts, tools, fonts and design rules for **ABassonic**'s Darkglass Anagram blocks:
 [Defretter](https://github.com/AnthonyBe/anagram-defretter) and [Monofy](https://github.com/AnthonyBe/anagram-monofy).
 
-Current version: **0.8.0** (see [CHANGELOG.md](CHANGELOG.md))
+Current version: **0.9.0** (see [CHANGELOG.md](CHANGELOG.md))
 
 | Path | What it is |
 |---|---|
@@ -24,7 +24,7 @@ Current version: **0.8.0** (see [CHANGELOG.md](CHANGELOG.md))
 | `tools/check_pr.py` | Checks a pull request's title and description against the repo's template |
 | `tools/validate-lv2.sh` | Runs Darkglass's `lv2-anagram-validate` with all the extensions it needs |
 | `fonts/` | Barlow Medium and SemiBold (SIL Open Font License, `OFL-Barlow.txt`) |
-| `templates/` | For a new block: `RELEASING.md`, `CLAUDE.md`, the pull request template and the GitHub checks |
+| `templates/` | For a new block: `RELEASING.md`, `CLAUDE.md`, the pull request template, the GitHub checks and Dependabot's settings |
 | `tests/` | Tests for the TTL patches and the tools |
 
 ## How a block uses it

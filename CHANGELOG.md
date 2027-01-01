@@ -2,6 +2,24 @@
 
 All notable changes to abassonic-anagram-common. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.9.0 - 2027-01-01
+
+Dependabot keeps the GitHub Actions and the logo tool's packages up to date, so that nobody has to remember to.
+
+### Added
+- `.github/dependabot.yml`: once a month, a pull request for the GitHub Actions, here and in `templates/`, and one for the
+  packages in `requirements-logo.txt`. A new version has to be 7 days old. `requirements-images.txt` (Blender) is left out.
+- `templates/dependabot.yml`: the same for the actions of a block.
+
+### Changed
+- "PR description" skips Dependabot's pull requests, here and in `templates/`.
+- `RELEASING.md` and `CLAUDE.md`, here and in `templates/`: how to merge Dependabot's pull requests. They aren't releases.
+
+### For the blocks
+- To adopt it: move `common/` to v0.9.0, copy `templates/dependabot.yml` to `.github/` and `templates/pr-description.yml` to
+  `.github/workflows/`, and add what `templates/RELEASING.md` and `templates/CLAUDE.md` say about Dependabot to the block's own
+  files. A release of the block. Builds and images don't change.
+
 ## 0.8.0 - 2027-01-01
 
 GitHub checks the workflows for security mistakes, here and in every block.

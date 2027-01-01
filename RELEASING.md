@@ -1,6 +1,6 @@
 # Releasing abassonic-anagram-common
 
-Every change that is delivered is a release. The blocks pin this repo by commit (git submodule), so a release here
+Every change that is delivered is a release, except Dependabot's pull requests (see the end). The blocks pin this repo by commit (git submodule), so a release here
 changes nothing in a block until that block moves its pin, which is a release of the block.
 
 ## Version numbers
@@ -18,8 +18,9 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
    It needs Pillow, and for the whole logo test `pip install -r requirements-logo.txt`. The Precision frame test also needs
    Blender (`requirements-images.txt`). The summary names any test that was skipped, and still says PASS. Run that one
    before releasing a change to `tools/precision_frame.py` or `tools/make_block_images.py`.
-   The GitHub Actions (here and in `templates/`) are pinned to a commit, with the version in a comment, and the Python packages to a
-   version. Nothing updates them by itself: move a pin on purpose, and run the test that uses it.
+   The GitHub Actions (here and in `templates/`) are pinned to a commit, with the version in a comment, and the Python
+   packages to a version. Dependabot keeps them up to date (see below), except `requirements-images.txt`: another version
+   of Blender can change the block images, so move those on purpose, and run the Precision frame test.
    GitHub also runs "Workflow security" (zizmor) on the workflows here and in `templates/`.
    It fails on an action that isn't pinned, text from a pull request in a script, or a checkout that leaves out
    `persist-credentials`. It uses the workflow and settings from the pull request itself, so look closely at any change
@@ -63,3 +64,17 @@ Semantic versioning, `MAJOR.MINOR.PATCH`, in the `VERSION` file (the only place)
    pushed after that, Claude gives the command again with the new hash.
 9. Adopt it in each block, as a PR and release of the block: `git -C common checkout vX.Y.Z`, commit the new pin.
    The blocks' PRs that move the pin are merged after this repo's PR.
+
+## Dependabot
+
+Once a month Dependabot opens a pull request with new versions of the GitHub Actions, and one with new versions of the
+Python packages in `requirements-logo.txt`. These are the only changes that aren't a release:
+
+- Merge one with **Create a merge commit** once all the checks pass. "PR description" is skipped, as Dependabot writes its
+  own. No version number, changelog entry, CodeRabbit review or tag is needed.
+- If a check fails, the new version needs a change here: leave the pull request open and make that change as a release.
+- A block isn't affected. It gets the same actions from its own Dependabot, and the next release here includes them in
+  `templates/`. When a block copies a workflow from there, keep the block's version of an action if it is newer.
+
+Security updates for the packages can come at any time, in a pull request of their own. They need one setting on GitHub:
+Settings, Advanced Security, "Dependabot security updates".

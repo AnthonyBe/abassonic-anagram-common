@@ -1,0 +1,35 @@
+# Dependabot opens a pull request a month with new versions of the GitHub Actions, and one with those of the Python
+# packages. See "Dependabot" in RELEASING.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/templates"   # the workflows that the blocks copy
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Australia/Sydney
+    # Give a bad release time to be found before it is offered. Security fixes wait too: GitHub sends no alerts for
+    # actions pinned to a commit. If you hear of a problem in one, update it by hand.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: "/"
+    # Another version of Blender or its packages can change the block images, and GitHub can't test that.
+    exclude-paths:
+      - requirements-images.txt
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Australia/Sydney
+    # Security updates don't wait, if they are turned on for the repo: see RELEASING.md.
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]

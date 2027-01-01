@@ -38,7 +38,7 @@ jobs:
       # Each release of this action brings its own newest zizmor, so the checks only change when this pin is moved.
       - uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
         with:
-          inputs: .github templates/checks.yml templates/pr-description.yml
+          inputs: .github templates/checks.yml templates/pr-description.yml templates/dependabot.yml
           strict-collection: true   # fail if a file can't be read, instead of skipping it
           online-audits: false      # depends only on the files here
           advanced-security: false  # show the findings in this job, and don't ask for write access

@@ -6,6 +6,8 @@
   `CMakeLists.txt`, add a `CHANGELOG.md` entry, put the version first in the commit message, version the
   download file names, and give Anthony the exact `git tag` / `git push origin --tags` command
   (sessions here cannot push tags).
+- Dependabot's pull requests are the exception to the rules here: no version, changelog entry, review or tag. Anthony merges
+  them when the checks pass. See "Dependabot" in `RELEASING.md`.
 - **Every change goes through a pull request.** Work on a `release/vX.Y.Z` branch, push it, open a PR into `main`,
   and address CodeRabbit's review there (fix on the branch, or reply why not). Never push to `main`. Anthony merges
   with "Create a merge commit" (never squash or rebase) and then tags the PR's last commit.
